@@ -1,0 +1,89 @@
+/* =====================================================================
+   GNB / Side Navigation — 공통 셸 스타일 (단일 소스)
+   피그마: DDS / Sidebar Navigation (793:824, 922:132)
+   gnb.html(미리보기)·각 프로토타입이 이 파일을 link 해서 재사용한다.
+   색·간격은 tokens.css 토큰만 사용.
+   ===================================================================== */
+
+.gnb{height:100vh;display:flex;flex-direction:column;
+     background:var(--color-background-normal-normal);
+     border-right:1px solid var(--color-line-normal-normal);
+     padding:var(--space-5);            /* Navigation/H·V = 20 */
+     gap:var(--space-6);                /* 메뉴↔하단(가이드) 최소 간격 = 24. 여유 공간은 .gnb-menu(flex:1)가 흡수해 늘어나고, 줄면 24에서 멈추고 메뉴가 스크롤 */
+     flex:0 0 auto;
+     transition:width .42s cubic-bezier(.25,.8,.25,1)}   /* 펼침(240)↔폴드(80): 바운스 없이 부드럽게 */
+@media (prefers-reduced-motion:reduce){.gnb{transition:none}}
+.gnb--expand{width:240px}
+.gnb--fold{width:80px;align-items:center}
+.gnb--setting{width:240px;justify-content:space-between;gap:var(--space-4)}
+
+.gnb-main{flex:1 1 auto;display:flex;flex-direction:column;gap:var(--space-9);min-height:0;width:100%}
+/* 내비게이션은 스크롤 발생 안 함 (메뉴는 항상 한 화면에 표시) */
+.gnb-menu{flex:1 1 auto;min-height:0;overflow:visible}
+.gnb-bottom{flex:0 0 auto}
+
+.gnb-header{display:flex;align-items:center;justify-content:space-between;width:100%}
+.gnb--fold .gnb-header{flex-direction:column;gap:var(--space-3)}
+.gnb-logo{height:28px}
+.gnb-logo--icon{display:none}
+.gnb--fold .gnb-logo--full{display:none}
+.gnb--fold .gnb-logo--icon{display:block;height:30px}
+.gnb-collapse{width:34px;height:34px;border:none;background:transparent;border-radius:var(--radius-max);
+              display:grid;place-items:center;color:var(--color-label-neutral);cursor:pointer}
+.gnb-collapse:hover{background:var(--color-interaction-hover)}
+
+.gnb-menu{display:flex;flex-direction:column;gap:var(--space-4);width:100%}
+.gnb-group{display:flex;flex-direction:column;gap:var(--space-3);width:100%}
+.gnb-div{height:1px;background:var(--color-line-normal-normal);width:24px;margin:0 var(--space-3)}
+
+/* Menu Item / Primary */
+.gnb-item{display:flex;align-items:center;gap:var(--space-4);
+          height:40px;padding:var(--space-3);
+          border:1px solid transparent;border-radius:var(--radius-8);
+          color:var(--color-label-normal);text-decoration:none;cursor:pointer;width:100%}
+.gnb-item .ico{flex:0 0 24px;width:24px;height:24px;color:var(--color-label-neutral)}
+.gnb .ico svg{width:100%;height:100%;display:block}   /* DDS 아이콘(2_basic_Icon) stroke=currentColor, 1.5 */
+.gnb-item .txt{flex:1 1 auto;font-size:16px;line-height:1.5;letter-spacing:0.0912px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gnb-item:hover{background:var(--color-interaction-hover)}
+.gnb-item.is-active{background:var(--color-interaction-active);border-color:var(--color-line-normal-normal)}
+.gnb-item.is-active .txt{color:var(--color-primary-normal);font-weight:600}
+.gnb-item.is-active .ico{color:var(--color-primary-normal)}
+.gnb--fold .gnb-item{width:40px;height:40px;justify-content:center;padding:var(--space-2)}
+.gnb--fold .gnb-item .txt{display:none}
+
+/* Menu Item / Secondary */
+.gnb-sub{display:flex;align-items:center;gap:var(--space-2);width:100%;
+         padding:6px var(--space-3);border-radius:var(--radius-6);
+         color:var(--color-label-neutral);text-decoration:none;cursor:pointer}
+.gnb-sub:hover{background:var(--color-interaction-hover)}
+.gnb-sub .ico{flex:0 0 20px;width:20px;height:20px}
+.gnb-sub .txt{font-size:15px;line-height:1.467;letter-spacing:0.144px;white-space:nowrap}
+.gnb--fold .gnb-sub{justify-content:center}
+.gnb--fold .gnb-sub .txt{display:none}
+.gnb-bottom{display:flex;flex-direction:column;gap:var(--space-2);width:100%}
+
+/* 프로필 */
+.gnb-profile{display:flex;align-items:center;justify-content:space-between;width:100%}
+.gnb--fold .gnb-profile{justify-content:center}
+.gnb--fold .gnb-profile .name,.gnb--fold .gnb-logout{display:none}
+.gnb-profile .who{display:flex;align-items:center;gap:var(--space-2)}
+.avatar{width:32px;height:32px;border-radius:var(--radius-max);background:var(--color-accent-blue);
+        color:var(--color-inverse-label);display:grid;place-items:center;font-weight:500;font-size:16px;flex:0 0 32px}
+.gnb-profile .name{font-size:16px;line-height:1.5}
+.gnb-logout{width:34px;height:34px;border:none;background:transparent;border-radius:var(--radius-max);
+            display:grid;place-items:center;color:var(--color-label-neutral);cursor:pointer}
+.gnb-logout:hover{background:var(--color-interaction-hover)}
+
+/* Setting 패널 */
+.gnb-back{width:34px;height:34px;border:none;background:transparent;border-radius:var(--radius-max);
+          display:grid;place-items:center;color:var(--color-label-normal);cursor:pointer}
+.gnb-back:hover{background:var(--color-interaction-hover)}
+.gnb .set-row{display:flex;align-items:center;justify-content:space-between;width:100%}
+.gnb .set-row .k{font-size:14px;color:var(--color-label-neutral)}
+.gnb .chips{display:flex;gap:var(--space-1)}
+.gnb .chip{display:flex;align-items:center;justify-content:center;gap:var(--space-1);
+      border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+      padding:8px var(--space-3);background:transparent;cursor:pointer;
+      color:var(--color-label-alternative);font-size:14px;font-weight:500}
+.gnb .chip .ico{width:16px;height:16px}
+.gnb .chip.is-active{background:var(--color-primary-normal);border-color:var(--color-primary-normal);color:var(--color-inverse-label)}

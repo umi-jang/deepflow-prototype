@@ -1,0 +1,20 @@
+/* =====================================================================
+   Avatar — 글로벌 DDS (Figma: Avatar 889:765)
+   Size L40/M32/S24 · Shape Circle/Square · Type Random(1~5 색)/Image · Group(Overlap/Spaced)
+   토큰만.
+   ===================================================================== */
+.avatar{display:inline-grid;place-items:center;flex:0 0 auto;width:40px;height:40px;border-radius:var(--radius-max);
+        background:var(--color-accent-blue);color:var(--color-static-white);font-weight:500;font-size:16px;overflow:hidden}
+.avatar--md{width:32px;height:32px;font-size:14px}
+.avatar--sm{width:24px;height:24px;font-size:12px}
+.avatar--square{border-radius:var(--radius-8)}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar--c1{background:var(--color-accent-blue)}
+.avatar--c2{background:var(--color-accent-teal)}
+.avatar--c3{background:var(--color-status-cautionary)}
+.avatar--c4{background:var(--color-demand-fluctuation)}
+.avatar--c5{background:var(--color-demand-overstock)}
+.avatar-group{display:inline-flex;align-items:center}
+.avatar-group.is-overlap .avatar{margin-left:-8px;box-shadow:0 0 0 2px var(--color-background-normal-normal)}
+.avatar-group.is-overlap .avatar:first-child{margin-left:0}
+.avatar-group.is-spaced{gap:var(--space-2)}

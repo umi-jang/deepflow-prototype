@@ -1,0 +1,15 @@
+/* =====================================================================
+   Accordion — 글로벌 DDS (Figma: Accordion 698:1560)  Item: Open / Closed
+   토큰만.
+   ===================================================================== */
+.accordion{border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-10);overflow:hidden;background:var(--color-background-elevated-normal)}
+.acc-item{border-bottom:1px solid var(--color-line-normal-alternative)}
+.acc-item:last-child{border-bottom:none}
+.acc-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);width:100%;
+          padding:var(--space-4);border:none;background:transparent;cursor:pointer;text-align:left;
+          font:inherit;font-size:15px;font-weight:500;color:var(--color-label-normal)}
+.acc-head:hover{background:var(--color-interaction-hover)}
+.acc-head .chev{width:18px;height:18px;flex:0 0 auto;color:var(--color-label-neutral);transition:transform .2s}
+.acc-item.is-open .acc-head .chev{transform:rotate(180deg)}
+.acc-body{padding:0 var(--space-4) var(--space-4);color:var(--color-label-neutral);font-size:14px;line-height:1.6}
+.acc-item:not(.is-open) .acc-body{display:none}

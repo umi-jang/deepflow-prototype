@@ -1,0 +1,26 @@
+/* =====================================================================
+   Scrollbar — 글로벌 DDS (세련된 얇은 스크롤바)
+   배경(track) 4px · 내부(thumb) 2.8px (transparent border + background-clip 으로 thumb를 track보다 얇게)
+   사용:
+     · 특정 스크롤 영역에:  class="ds-scroll"
+     · 전역 적용:           <html class="ds-scroll-root">
+   색은 tokens.css 토큰만. ===================================================================== */
+.ds-scroll, .ds-scroll-root, .ds-scroll-root *{
+  scrollbar-width:thin;                                              /* Firefox */
+  scrollbar-color:var(--color-line-normal-neutral) transparent;
+}
+.ds-scroll::-webkit-scrollbar,
+.ds-scroll-root ::-webkit-scrollbar{width:4px;height:4px}            /* track(배경) 4px */
+.ds-scroll::-webkit-scrollbar-track,
+.ds-scroll-root ::-webkit-scrollbar-track{background:transparent}
+.ds-scroll::-webkit-scrollbar-thumb,
+.ds-scroll-root ::-webkit-scrollbar-thumb{
+  background-color:var(--color-line-normal-neutral);
+  border-radius:var(--radius-max);
+  border:0.6px solid transparent;                                   /* 4 − 0.6×2 = 2.8px 내부(thumb) 폭 */
+  background-clip:content-box;
+}
+.ds-scroll::-webkit-scrollbar-thumb:hover,
+.ds-scroll-root ::-webkit-scrollbar-thumb:hover{background-color:var(--color-label-assistive)}
+.ds-scroll::-webkit-scrollbar-corner,
+.ds-scroll-root ::-webkit-scrollbar-corner{background:transparent}

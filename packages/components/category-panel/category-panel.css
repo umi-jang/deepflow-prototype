@@ -1,0 +1,79 @@
+/* =====================================================================
+   Category Panel — 좌측 분류(대>중>소) 탐색 패널 (공통 컴포넌트)
+   피그마: Deepflow All UI / 수요예측 리스트의 카테고리 패널
+   화면(프로토타입)이 이 파일을 link 해서 재사용한다. 색·간격·타이포는 tokens.css 토큰만.
+
+   ── 상태(Type) ──────────────────────────────────────────────
+     .catpanel            = Open (드릴다운, 단일 컬럼)   기본 240
+     .catpanel.expanded   = Expanded (대|중|소 멀티컬럼)  686
+     .catpanel.closed     = Closed (숨김) → 데이터테이블 라벨바의 .dt-ticon(열기 버튼) 노출
+   ── 동작 ────────────────────────────────────────────────────
+     · 헤더 우측 액션:
+         Open     → [전체 펼치기(move-diagonal)] | [패널 닫기(x)]
+         Expanded → [1단계로 축소(arrow-left-to-line)] | [패널 닫기(x)]
+         드릴다운 중(Open) → 헤더 좌측에 [상위로(arrow-left)] 노출
+     · Open 리스트(.catnode): '전체' + 하위 항목(개수/▸). 하위가 있으면 클릭 시 드릴다운,
+       없으면 해당 항목 선택(active). '전체' 클릭 = 현재 단계 전체 선택.
+     · Expanded 멀티컬럼(.catcell): 대 클릭→중 갱신, 중 클릭→소 갱신, 소 클릭→최종 선택.
+     · 헤더 높이는 화면에 따라 데이터테이블 첫번째 상단바와 동기화할 수 있음(--cathead-h).
+   ===================================================================== */
+
+/* 컨테이너 — 높이는 부모(앱 셸/메인행)가 100% 제공, 폭만 타입별로 고정 */
+.catpanel{width:240px;flex:0 0 240px;height:100%;min-height:0;
+          background:var(--color-background-normal-normal);
+          border-right:1px solid var(--color-line-normal-normal);   /* 우측 보더 항시 노출 → 테이블과 구분 */
+          display:flex;flex-direction:column;overflow:visible;
+          transition:width .42s cubic-bezier(.25,.8,.25,1),flex-basis .42s cubic-bezier(.25,.8,.25,1)}   /* 펼침/축소: 바운스 없이 부드럽게 ease-out */
+.catpanel.expanded{width:686px;flex:0 0 686px}
+@media (prefers-reduced-motion:reduce){.catpanel{transition:none}}
+.catpanel.closed{display:none}
+
+/* 헤더 */
+.cathead{display:flex;align-items:center;gap:var(--space-2);flex:0 0 auto;
+         height:var(--cathead-h,44px);padding:0 var(--space-4);
+         background:var(--color-background-normal-normal);
+         border-bottom:1px solid var(--color-line-normal-alternative)}
+.cathead .lead{display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0}
+.cathead .lead .t{color:var(--color-label-normal);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cat-actions{display:flex;align-items:center;gap:var(--space-1);flex:0 0 auto}
+.cat-vdiv{width:1px;height:16px;background:var(--color-line-normal-normal);flex:0 0 auto}
+
+/* 헤더 아이콘 버튼(이전/펼치기/축소/닫기) — 24×24, 아이콘 20, stroke 1.5
+   default: label-neutral / hover: interaction-hover + label-normal */
+.iconbtn{width:24px;height:24px;border:none;background:transparent;color:var(--color-label-neutral);
+         display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:var(--radius-4);flex:0 0 auto}
+.iconbtn:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+.iconbtn svg{width:20px;height:20px;flex:0 0 auto}
+
+/* ── Open: 단일 컬럼 드릴다운 리스트 ── */
+.catlist{padding:var(--space-3);display:flex;flex-direction:column;gap:2px;overflow-y:auto;flex:1 1 auto;min-height:0;scroll-behavior:smooth;overscroll-behavior:contain}
+.catnode{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);height:44px;
+         padding:0 var(--space-3) 0 var(--space-4);border-radius:var(--radius-8);
+         color:var(--color-label-neutral);cursor:pointer}
+.catnode:hover{background:var(--color-interaction-hover)}                              /* hover */
+.catnode.active{color:var(--color-label-normal);font-weight:600;background:var(--color-interaction-active)}  /* selected */
+.catnode .r{display:flex;align-items:center;gap:var(--space-2);color:var(--color-label-assistive);flex:0 0 auto}
+.catnode.active .r{color:var(--color-label-neutral)}
+.catnode .chev{color:var(--color-label-assistive);width:16px;height:16px}
+/* 라벨이 길어도 줄바꿈 없이 한 줄 말줄임 → 고정 높이 행 밖으로 텍스트가 넘치지 않게 */
+.catlabel{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── Expanded: 멀티컬럼(대 | 중 | 소) ── */
+.catcols{display:flex;flex:1 1 auto;min-height:0;overflow:hidden}
+.catcol{flex:1 1 0;min-width:0;overflow-y:auto;padding:var(--space-2);display:flex;flex-direction:column;gap:2px;
+        border-right:1px solid var(--color-line-normal-alternative)}
+.catcol:last-child{border-right:none}
+.catcell{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);height:40px;
+         padding:0 var(--space-3);border-radius:var(--radius-6);cursor:pointer;color:var(--color-label-normal)}
+.catcell:hover{background:var(--color-interaction-hover)}                              /* hover */
+.catcell.active{background:var(--color-interaction-active);font-weight:600}            /* selected */
+.catcell .r{display:flex;align-items:center;gap:var(--space-1);color:var(--color-label-assistive);font-variant-numeric:tabular-nums;flex:0 0 auto}
+.catcell .chev{width:14px;height:14px}
+
+/* ── Closed: 데이터테이블 라벨바에 노출되는 '카테고리 열기' 버튼 ──
+   (위치상 데이터테이블 쪽 마크업이지만 패널 닫힘과 한 쌍이라 함께 정의) */
+.dt-ticon{width:32px;height:32px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-8);
+          background:transparent;color:var(--color-label-neutral);cursor:pointer;
+          display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.dt-ticon:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+.dt-ticon svg{width:18px;height:18px}

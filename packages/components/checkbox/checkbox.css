@@ -1,0 +1,29 @@
+/* =====================================================================
+   Checkbox & Radio — 글로벌 DDS (Figma: Inputs 698:1559 · Checkbox/Resource 703:159 · Radio/Resource 703:189)
+   Checkbox: Size 20/16 × Uncheck/Check/Indeterminate × Disable
+   Radio:    Size 24/20 × Active × Disable
+   체크 색 = accent-blue (DDS Check Mark/Primary). 토큰만.
+   ===================================================================== */
+/* ── Checkbox ── */
+.cbx{position:relative;width:20px;height:20px;flex:0 0 auto;border:1.5px solid var(--color-line-normal-normal);
+     border-radius:var(--radius-4);display:grid;place-items:center;cursor:pointer;background:var(--color-background-elevated-normal)}
+.cbx--16{width:16px;height:16px}
+.cbx .ico{width:13px;height:13px;color:var(--color-static-white);opacity:0}
+.cbx .ico svg{stroke-width:3}
+.cbx.is-checked,.cbx.is-indeterminate{background:var(--color-accent-blue);border-color:var(--color-accent-blue)}
+.cbx.is-checked .ico{opacity:1}
+.cbx.is-indeterminate::after{content:"";position:absolute;width:10px;height:2px;border-radius:1px;background:var(--color-static-white)}
+.cbx.is-disabled{background:var(--color-interaction-disable);border-color:var(--color-line-normal-neutral);cursor:not-allowed}
+.cbx.is-disabled.is-checked,.cbx.is-disabled.is-indeterminate{background:var(--color-line-normal-neutral)}
+
+/* ── Radio ── */
+.radio{position:relative;width:20px;height:20px;flex:0 0 auto;border:1.5px solid var(--color-line-normal-normal);
+       border-radius:50%;display:grid;place-items:center;cursor:pointer;background:var(--color-background-elevated-normal)}
+.radio--24{width:24px;height:24px}
+.radio.is-active{border-color:var(--color-accent-blue);border-width:2px}
+.radio.is-active::after{content:"";width:50%;height:50%;border-radius:50%;background:var(--color-accent-blue)}
+.radio.is-disabled{background:var(--color-interaction-disable);border-color:var(--color-line-normal-neutral);cursor:not-allowed}
+.radio.is-disabled.is-active::after{background:var(--color-line-normal-neutral)}
+/* 라벨 필드 */
+.choice-field{display:inline-flex;align-items:center;gap:var(--space-2);color:var(--color-label-normal);font-size:14px;cursor:pointer}
+.choice-field.is-disabled{color:var(--color-label-disable);cursor:not-allowed}

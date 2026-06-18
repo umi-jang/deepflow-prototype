@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GNB · Side Navigation (공통 셸)</title>
+<link rel="stylesheet" href="../../design-system/tokens.css">
+<link rel="stylesheet" href="../../design-system/typography.css">
+<link rel="stylesheet" href="../../fonts/pretendard/pretendard.css">
+<!--
+  GNB / Side Navigation — 공통 셸 (단일 소스)
+  피그마: DDS / Sidebar Navigation (node 793:824, 922:132)
+  Properties(피그마 정의):
+    - Side Navigation  Type   = Expand | Fold | Setting
+    - Menu Item/Primary State  = Inactive | Hover | Active     →  .gnb-item / .is-active (+ :hover)
+    - Menu Item/Primary IconOnly                               →  .gnb--fold (아이콘만)
+    - Menu Item/Secondary Hover                                →  .gnb-sub (+ :hover)
+    - Language Chip Active / Theme Chip Active                 →  .chip.is-active
+  모든 값은 디자인 토큰(tokens.css)만 사용. 색 하드코딩 없음.
+  간격은 --space-*(원시) 사용. 동일 값의 의미 토큰 --spacing-gap/stack/section-* 도 사용 가능.
+-->
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--color-background-normal-alternative);
+       font-family:Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--color-label-normal)}
+
+  /* ===== GNB 컨테이너 ===== */
+  .gnb{height:100vh;display:flex;flex-direction:column;
+       background:var(--color-background-normal-normal);
+       border-right:1px solid var(--color-line-normal-normal);
+       padding:var(--space-5);            /* Navigation/H·V = 20 */
+       gap:var(--space-14);               /* section/xxl = 56 (header↔menu) */
+       flex:0 0 auto}
+  .gnb--expand{width:240px}
+  .gnb--fold{width:80px;align-items:center}   /* 피그마 컴포넌트 기준 80 (레이아웃 가이드는 64 — 아래 노트 참조) */
+  .gnb--setting{width:240px;justify-content:space-between;gap:var(--space-4)}
+
+  .gnb-main{flex:1 1 auto;display:flex;flex-direction:column;gap:var(--space-14);min-height:0;width:100%}
+
+  /* 헤더(로고) */
+  .gnb-header{display:flex;align-items:center;justify-content:space-between;width:100%}
+  .gnb--fold .gnb-header{flex-direction:column;gap:var(--space-3)}
+  .gnb-logo{height:28px}
+  .gnb--fold .gnb-logo{height:30px}
+  .gnb-collapse{width:34px;height:34px;border:none;background:transparent;border-radius:var(--radius-max);
+                display:grid;place-items:center;color:var(--color-label-neutral);cursor:pointer}
+  .gnb-collapse:hover{background:var(--color-interaction-hover)}
+
+  /* 메뉴 그룹 */
+  .gnb-menu{display:flex;flex-direction:column;gap:var(--space-4);width:100%}  /* stack/lg = 16 사이 그룹 */
+  .gnb-group{display:flex;flex-direction:column;gap:var(--space-3);width:100%} /* stack/md = 12 항목 사이 */
+  .gnb-div{height:1px;background:var(--color-line-normal-normal);width:24px;margin:0 var(--space-3)}
+  .gnb--expand .gnb-div{width:24px}
+
+  /* ===== Menu Item / Primary ===== */
+  .gnb-item{display:flex;align-items:center;gap:var(--space-4);    /* gap/xl = 16 */
+            height:40px;padding:var(--space-3);                    /* squish 12 */
+            border:1px solid transparent;border-radius:var(--radius-8);
+            color:var(--color-label-normal);text-decoration:none;cursor:pointer;width:100%}
+  .gnb-item .ico{flex:0 0 24px;width:24px;height:24px;color:var(--color-label-neutral)}
+  .gnb-item .txt{flex:1 1 auto;font-size:16px;line-height:1.5;letter-spacing:0.0912px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gnb-item:hover{background:var(--color-interaction-hover)}
+  .gnb-item.is-active{background:var(--color-interaction-active);
+                      border-color:var(--color-line-normal-normal)}
+  .gnb-item.is-active .txt{color:var(--color-primary-normal);font-weight:600}
+  .gnb-item.is-active .ico{color:var(--color-primary-normal)}
+  /* Fold = 아이콘만 (40x40 정사각) */
+  .gnb--fold .gnb-item{width:40px;height:40px;justify-content:center;padding:var(--space-2)}
+  .gnb--fold .gnb-item .txt{display:none}
+
+  /* ===== Menu Item / Secondary (가이드·설정) ===== */
+  .gnb-sub{display:flex;align-items:center;gap:var(--space-2);width:100%;
+           padding:6px var(--space-3);border-radius:var(--radius-6);
+           color:var(--color-label-neutral);text-decoration:none;cursor:pointer}
+  .gnb-sub:hover{background:var(--color-interaction-hover)}
+  .gnb-sub .ico{flex:0 0 20px;width:20px;height:20px}
+  .gnb-sub .txt{font-size:15px;line-height:1.467;letter-spacing:0.144px;white-space:nowrap}
+  .gnb--fold .gnb-sub{justify-content:center}
+  .gnb--fold .gnb-sub .txt{display:none}
+  .gnb-bottom{display:flex;flex-direction:column;gap:var(--space-2);width:100%}
+
+  /* ===== 프로필 ===== */
+  .gnb-profile{display:flex;align-items:center;justify-content:space-between;width:100%}
+  .gnb--fold .gnb-profile{justify-content:center}
+  .gnb-profile .who{display:flex;align-items:center;gap:var(--space-2)}
+  .avatar{width:32px;height:32px;border-radius:var(--radius-max);background:var(--color-accent-blue);
+          color:var(--color-inverse-label);display:grid;place-items:center;font-weight:500;font-size:16px;flex:0 0 32px}
+  .gnb-profile .name{font-size:16px;line-height:1.5}
+  .gnb-logout{width:34px;height:34px;border:none;background:transparent;border-radius:var(--radius-max);
+              display:grid;place-items:center;color:var(--color-label-neutral);cursor:pointer}
+  .gnb-logout:hover{background:var(--color-interaction-hover)}
+
+  /* ===== Setting 패널 (테마/언어 토글) ===== */
+  .gnb-back{width:34px;height:34px;border:none;background:transparent;border-radius:var(--radius-max);
+            display:grid;place-items:center;color:var(--color-label-normal);cursor:pointer}
+  .gnb-back:hover{background:var(--color-interaction-hover)}
+  .set-row{display:flex;align-items:center;justify-content:space-between;width:100%}
+  .set-row .k{font-size:14px;color:var(--color-label-neutral)}
+  .chips{display:flex;gap:var(--space-1)}
+  .chip{display:flex;align-items:center;justify-content:center;gap:var(--space-1);
+        border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+        padding:8px var(--space-3);background:transparent;cursor:pointer;
+        color:var(--color-label-alternative);font-size:14px;font-weight:500}
+  .chip .ico{width:16px;height:16px}
+  .chip.is-active{background:var(--color-primary-normal);border-color:var(--color-primary-normal);color:var(--color-inverse-label)}
+
+  /* ===== 갤러리(미리보기 전용, 셸엔 불필요) ===== */
+  .gallery{display:flex;gap:32px;padding:32px;align-items:flex-start;overflow:auto}
+  .gcard{display:flex;flex-direction:column;gap:8px}
+  .gcard h3{margin:0;font:600 13px Pretendard;color:var(--color-label-alternative)}
+  .gframe{height:680px;border:1px solid var(--color-line-normal-neutral);border-radius:var(--radius-12);overflow:hidden}
+</style>
+</head>
+<body>
+<div class="gallery">
+
+  <!-- ================= TYPE = EXPAND ================= -->
+  <div class="gcard">
+    <h3>Type = Expand (240)</h3>
+    <div class="gframe">
+      <nav class="gnb gnb--expand">
+        <div class="gnb-main">
+          <div class="gnb-header">
+            <img class="gnb-logo" src="../../bi/deepflow-logo-full.svg" alt="deepflow">
+            <button class="gnb-collapse" title="접기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+          </div>
+          <div class="gnb-menu">
+            <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span><span class="txt">대시보드</span></a>
+            <div class="gnb-div"></div>
+            <div class="gnb-group">
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></span><span class="txt">수요예측</span></a>
+              <a class="gnb-item is-active"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="18" height="7" rx="1"/></svg></span><span class="txt">S&amp;OP</span></a>
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg></span><span class="txt">재고관리</span></a>
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 12l3 3 7-8"/></svg></span><span class="txt">생산성 효과</span></a>
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="txt">비즈니스인텔리전스</span></a>
+            </div>
+            <div class="gnb-div"></div>
+            <div class="gnb-group">
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14 13-7 7"/><path d="m5 11 6 6"/><path d="M15 5 9 11l4 4 6-6z"/></svg></span><span class="txt">원자재 가격 예측</span></a>
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/></svg></span><span class="txt">마켓인텔리전스</span></a>
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 2v10l8-3"/></svg></span><span class="txt">분석툴</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="gnb-bottom">
+          <a class="gnb-sub"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 1 1 4.5 2.6c-.9.5-1.6 1.2-1.6 2.4"/><path d="M12 17h.01"/></svg></span><span class="txt">딥플로우 가이드</span></a>
+          <a class="gnb-sub"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 0 0-1.7-1L14.5 2h-5l-.3 2.6a7 7 0 0 0-1.7 1L5.2 4.6l-2 3.4L5.1 9.5a7 7 0 0 0 0 2L3.2 13l2 3.4 2.3-1a7 7 0 0 0 1.7 1L9.5 19h5l.3-2.6a7 7 0 0 0 1.7-1l2.3 1 2-3.4-2-1.5c.1-.3.1-.7.1-1z"/></svg></span><span class="txt">설정</span></a>
+          <div class="gnb-div" style="width:100%;margin:4px 0"></div>
+          <div class="gnb-profile">
+            <div class="who"><div class="avatar">김</div><span class="name">김팩트</span></div>
+            <button class="gnb-logout" title="로그아웃"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
+          </div>
+        </div>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ================= TYPE = FOLD ================= -->
+  <div class="gcard">
+    <h3>Type = Fold (80)</h3>
+    <div class="gframe">
+      <nav class="gnb gnb--fold">
+        <div class="gnb-main">
+          <div class="gnb-header">
+            <img class="gnb-logo" src="../../bi/deepflow-logo-icononly.svg" alt="deepflow">
+            <button class="gnb-collapse" title="펼치기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+          </div>
+          <div class="gnb-menu">
+            <a class="gnb-item" title="대시보드"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span><span class="txt">대시보드</span></a>
+            <div class="gnb-div"></div>
+            <div class="gnb-group">
+              <a class="gnb-item" title="수요예측"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></span><span class="txt">수요예측</span></a>
+              <a class="gnb-item is-active" title="S&OP"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="18" height="7" rx="1"/></svg></span><span class="txt">S&amp;OP</span></a>
+              <a class="gnb-item" title="재고관리"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/></svg></span><span class="txt">재고관리</span></a>
+              <a class="gnb-item" title="생산성 효과"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 12l3 3 7-8"/></svg></span><span class="txt">생산성 효과</span></a>
+              <a class="gnb-item" title="비즈니스인텔리전스"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="txt">비즈니스인텔리전스</span></a>
+            </div>
+            <div class="gnb-div"></div>
+            <div class="gnb-group">
+              <a class="gnb-item" title="원자재 가격 예측"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14 13-7 7"/><path d="m5 11 6 6"/><path d="M15 5 9 11l4 4 6-6z"/></svg></span><span class="txt">원자재 가격 예측</span></a>
+              <a class="gnb-item" title="마켓인텔리전스"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/></svg></span><span class="txt">마켓인텔리전스</span></a>
+              <a class="gnb-item" title="분석툴"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 2v10l8-3"/></svg></span><span class="txt">분석툴</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="gnb-bottom">
+          <div class="gnb-div"></div>
+          <div class="gnb-profile"><div class="avatar">김</div></div>
+        </div>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ================= TYPE = SETTING ================= -->
+  <div class="gcard">
+    <h3>Type = Setting (240)</h3>
+    <div class="gframe">
+      <nav class="gnb gnb--setting">
+        <div style="display:flex;flex-direction:column;gap:var(--space-4);width:100%">
+          <button class="gnb-back" title="뒤로"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+          <div class="gnb-group">
+            <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h18"/></svg></span><span class="txt">품목 관리</span></a>
+            <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h5"/></svg></span><span class="txt">예측 기준 설정</span></a>
+            <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="txt">데이터셋 관리</span></a>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:var(--space-4);width:100%">
+          <div class="set-row">
+            <span class="k">테마</span>
+            <div class="chips">
+              <button class="chip"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></span></button>
+              <button class="chip is-active"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg></span></button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span class="k">언어</span>
+            <div class="chips">
+              <button class="chip">EN</button>
+              <button class="chip is-active">KR</button>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

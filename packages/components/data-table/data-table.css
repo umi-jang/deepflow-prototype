@@ -1,0 +1,135 @@
+/* =====================================================================
+   Data Table — SKU 리스트 데이터 테이블 (공통 컴포넌트)
+   피그마: Deepflow All UI / 수요예측 리스트. flex 기반 테이블(개발 핸드오프 시 표 컴포넌트로 매핑).
+   색·간격·타이포·아이콘은 tokens.css 토큰만. tooltip.css 를 함께 link 하면 헤더 버튼 설명 표시.
+
+   ── 구성 ────────────────────────────────────────────────────
+     .ttable > .trow(.thead|.tbody) > .tc[.col-<key>]
+     · thead sticky-top (불투명 배경: background-normal 위 fill 레이어 → 행 비침 방지)
+     · 모든 열 사이 divider(.tc border-right). 체크/즐겨찾기 열은 divider 없음.
+   ── 헤더 컨트롤(.tc 안) ──────────────────────────────────────
+     .th-label   라벨(호버 시 숨김)
+     .th-icons   정렬(.th-sort)·숨김(.th-hide) — 호버 시 노출
+     .th-cfg     임계값 설정(비호버 시 숨김 → 호버 시 정렬/숨김과 함께 노출)
+     .th-rz      열 너비 조정 핸들(전 높이, divider 호버 시 knob)
+     → 3버튼 모두 24×24 / 아이콘 18 / stroke 1.5 동일
+   ── 좌측 고정 열 ────────────────────────────────────────────
+     .tc.is-frozen (position:sticky; left 는 JS가 계산) + 마지막 고정열 .frozen-edge(경계 그림자)
+   ── 행 상태 ─────────────────────────────────────────────────
+     default / hover(fill-normal) / selected(accent-blue-subtle) / active(interaction-active-accent + 좌측 accent bar)
+   ── 임계값 초과 표기(중요) ──────────────────────────────────
+     임계값을 벗어난 값은 negative 색으로: .hit--bad / .aivs.exceed → --color-status-negative
+   ===================================================================== */
+
+/* 스크롤 영역 — 부모가 높이 제공. 세로는 여기서 스크롤(thead sticky), 가로는 고정열 유지하며 스크롤 */
+.tablescroll{flex:1 1 auto;overflow:auto;min-width:0;min-height:0;scroll-behavior:smooth;overscroll-behavior:contain}
+.ttable{min-width:max-content}
+
+.trow{display:flex;align-items:stretch;border-bottom:1px solid var(--color-line-normal-alternative)}
+/* thead: 불투명(background-normal) 위에 fill 레이어 → 가로/세로 스크롤 시 행 비침 방지 */
+.thead{position:sticky;top:0;z-index:5;border-bottom:1px solid var(--color-line-normal-neutral);
+       background:linear-gradient(var(--color-fill-normal),var(--color-fill-normal)),var(--color-background-normal-normal)}
+.tc{display:flex;align-items:center;justify-content:center;gap:var(--space-1);padding:0 var(--space-3);
+    flex:0 0 auto;position:relative;min-width:0;border-right:1px solid var(--color-line-normal-alternative)}   /* 열 divider */
+.trow .tc:last-child{border-right:none}
+.tc.col-pairl{border-right:none}   /* 비교쌍(예: 3개월 평균 ↔ vs AI) 사이 divider 제거 */
+.thead .tc{height:38px;color:var(--color-label-neutral)}
+.tbody .tc{height:66px}
+.tc.col-sku{flex:1 1 auto;justify-content:flex-start;gap:var(--space-4)}   /* SKU(코드/ID·명) 열은 왼쪽 정렬, 그 외 셀은 가운데 정렬 */
+.tc.col-chk{justify-content:center;padding:0;border-right:none}
+.tc.col-star{justify-content:center;padding:0;border-right:none}   /* 체크·즐겨찾기 옆 divider 없음 */
+.tc .th-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc.col-base{background:var(--color-background-normal-alternative)}                  /* 기준월 열 강조 */
+.trow.tbody.is-selected .tc.col-base{background:var(--color-accent-blue-subtle)}
+
+/* ── 좌측 고정 열(체크·즐겨찾기·SKU·상태까지) — left 는 JS(applyFrozen)가 누적 계산 ── */
+.tc.is-frozen{position:sticky;z-index:2;background:var(--color-background-normal-normal)}
+.thead .tc.is-frozen{background:linear-gradient(var(--color-fill-normal),var(--color-fill-normal)),var(--color-background-normal-normal)}
+.trow.tbody:hover .tc.is-frozen{background:linear-gradient(var(--color-fill-normal),var(--color-fill-normal)),var(--color-background-normal-normal)}
+.trow.tbody.is-selected .tc.is-frozen{background:linear-gradient(var(--color-accent-blue-subtle),var(--color-accent-blue-subtle)),var(--color-background-normal-normal)}
+.tc.frozen-edge{box-shadow:2px 0 4px -1px rgba(0,0,0,.06)}   /* 고정/스크롤 경계 */
+
+/* ── 헤더 컨트롤 ── */
+.th-sortind{display:inline-flex;width:14px;height:14px;color:var(--color-accent-blue);flex:0 0 auto}
+.th-icons{display:none;align-items:center;gap:var(--space-half-1);flex:0 0 auto}
+/* 컨트롤 있는 헤더만 호버 시 라벨↔버튼 전환. SKU·상태처럼 컨트롤 없는 헤더는 호버해도 변화 없음 */
+.thead .tc.th-has-ctl:hover .th-icons{display:inline-flex}
+.thead .tc.th-has-ctl:hover .th-label,.thead .tc.th-has-ctl:hover .th-sortind{display:none}
+.th-ico{width:24px;height:24px;border:none;background:transparent;color:var(--color-label-neutral);cursor:pointer;
+        display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-6);flex:0 0 auto}
+.th-ico svg{width:18px;height:18px;flex:0 0 auto}
+.th-ico:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}   /* hover */
+.th-ico.th-sort.on{color:var(--color-accent-blue)}                                          /* active 정렬 */
+/* 임계값 버튼: 비호버 시 숨김(라벨 잘림 방지) → 호버 시 정렬·숨김과 함께 노출 */
+.th-cfg{display:none;margin-left:var(--space-half-1)}
+.thead .tc.th-has-ctl:hover .th-cfg{display:inline-flex}
+.th-cfg:hover{background:var(--color-accent-blue-subtle);color:var(--color-accent-blue)}     /* 임계값 hover */
+.th-rz{position:absolute;top:0;right:-4px;width:9px;height:100vh;cursor:col-resize;z-index:6}
+.th-rz::after{content:"";position:absolute;top:11px;height:16px;right:4px;width:3px;border-radius:var(--radius-max);background:transparent}
+.th-rz:hover::after,.th-rz.drag::after{background:var(--color-accent-blue)}                  /* divider 호버 시 knob */
+
+/* ── 셀 내용 ── */
+.star{width:20px;height:20px;cursor:pointer;flex:0 0 auto;display:grid;place-items:center;color:var(--color-label-assistive)}
+.star.on{color:var(--color-accent-blue)}
+.skuinfo{display:flex;flex-direction:column;gap:var(--space-half-1);min-width:0}
+.skuinfo .code{color:var(--color-label-normal)}
+.skuinfo .name{color:var(--color-label-alternative)}
+.num{color:var(--color-label-normal)}
+.num-dim{color:var(--color-label-neutral)}              /* 정확도·3M·6M·리드타임: 한 단계 down */
+.acc--low{color:var(--color-status-cautionary);display:inline-flex;align-items:center;gap:var(--space-half-1)}  /* 정확도 저신뢰 */
+.acc--low .acc-ic{width:14px;height:14px;flex:0 0 auto}
+/* 적중률: 정상=중립 / 임계값 벗어남=negative */
+.hit{font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:normal}
+.hit--ok{color:var(--color-label-normal)}
+.hit--bad{color:var(--color-status-negative)}
+.hit--na{color:var(--color-label-assistive);font-weight:500}
+/* vs AI 편차: 정상=중립 / 임계값 초과=negative */
+.aivs{display:flex;flex-direction:column;align-items:flex-end;gap:1px;font-variant-numeric:tabular-nums;letter-spacing:normal}
+.aivs .v{color:var(--color-label-normal)}
+.aivs .s{color:var(--color-label-assistive);font-size:10px}
+.aivs.exceed .v,.aivs.exceed .s{color:var(--color-status-negative);font-weight:600}
+
+/* 체크박스 (SVG 체크) — default / on / indeterminate(헤더 전체선택, 일부만 선택 시 −) */
+.cbox{position:relative;width:18px;height:18px;border:1.5px solid var(--color-line-normal-normal);border-radius:var(--radius-4);
+      display:grid;place-items:center;cursor:pointer;background:var(--color-background-elevated-normal);flex:0 0 auto}
+.cbox .ico{width:12px;height:12px;color:var(--color-static-white);opacity:0}
+.cbox .ico svg{stroke-width:3}
+.cbox.on{background:var(--color-accent-blue);border-color:var(--color-accent-blue)}
+.cbox.on .ico{opacity:1}
+/* 헤더 전체선택 — 일부만 선택된 중간 상태(−) */
+.cbox.indet{background:var(--color-accent-blue);border-color:var(--color-accent-blue)}
+.cbox.indet::after{content:"";position:absolute;width:9px;height:2px;border-radius:1px;background:var(--color-static-white)}
+
+/* 상태 태그 — DDS Tag/Demand. 의미 토큰(demand-*)만, 임의색 금지 */
+.tags{display:flex;align-items:center;justify-content:center;gap:var(--space-1);flex-wrap:wrap}
+.tag{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-half-1);
+     padding:var(--space-half-1) var(--space-2);border-radius:var(--radius-6);border:1px solid;white-space:nowrap;font-weight:600}
+.tag .ico{width:14px;height:14px;flex:0 0 auto}
+.tag--over{background:var(--color-demand-overstock-subtle);color:var(--color-demand-overstock);border-color:currentColor}
+.tag--low{background:var(--color-demand-low-in-stock-subtle);color:var(--color-demand-low-in-stock);border-color:currentColor}
+.tag--out{background:var(--color-demand-out-of-stock-subtle);color:var(--color-demand-out-of-stock);border-color:currentColor}
+.tag--flux{background:var(--color-demand-fluctuation-subtle);color:var(--color-demand-fluctuation);border-color:currentColor}
+.tag--bias{background:var(--color-demand-bias-subtle);color:var(--color-demand-bias);border-color:currentColor}
+/* 특별 상태 없으면 셀은 blank (태그 미표시) */
+
+/* ── 행 상태: default / hover / selected / active ── */
+.trow.tbody:hover{background:var(--color-fill-normal)}
+.trow.tbody.is-selected{background:var(--color-accent-blue-subtle)}
+.trow.tbody.is-active{background:var(--color-interaction-active-accent);box-shadow:inset 2px 0 0 var(--color-accent-blue)}
+.trow.tbody.is-active.is-selected{background:var(--color-interaction-active-accent)}
+
+/* ── 임계값 설정 팝오버(.th-cfg 클릭) ── */
+.cfgpop{display:none;position:absolute;top:calc(100% + var(--space-2));right:0;width:280px;text-align:left;font-weight:400;
+        background:var(--color-background-elevated-normal);border:1px solid var(--color-line-normal-normal);
+        border-radius:var(--radius-10);box-shadow:var(--shadow-xl);z-index:120;padding:var(--space-4)}
+.cfgpop.open{display:block}
+.cfgpop .t{color:var(--color-label-normal);font-weight:700;margin-bottom:2px}
+.cfgpop .d{color:var(--color-label-neutral);line-height:1.45;margin-bottom:var(--space-3)}
+.cfgpop .row{display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-2)}
+.cfgpop .row label{color:var(--color-label-neutral);width:60px;flex:0 0 auto}
+.cfgin{width:64px;height:32px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+       text-align:center;outline:none;font-variant-numeric:tabular-nums;letter-spacing:normal;font:inherit;
+       background:var(--color-background-elevated-normal);color:var(--color-label-normal)}
+.cfgin:focus{border-color:var(--color-accent-blue)}
+.cfgpop .unit{color:var(--color-label-assistive)}
+.cfgpop .act{display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-3)}

@@ -1,0 +1,15 @@
+/* =====================================================================
+   Dialog — 글로벌 DDS (Figma: Dialog 697:951)  Type: Card / Sheet
+   기능 모달(기준설정 등)은 이 위에 얹는 Feature 컴포넌트. 토큰만.
+   ===================================================================== */
+.dialog{width:420px;max-width:100%;background:var(--color-background-elevated-normal);
+        border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-16);
+        box-shadow:var(--shadow-xl);overflow:hidden}
+.dialog .hd{padding:var(--space-5) var(--space-5) 0;display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3)}
+.dialog .ttl{font-size:16px;font-weight:600;color:var(--color-label-normal)}
+.dialog .x{width:20px;height:20px;flex:0 0 auto;cursor:pointer;color:var(--color-label-assistive)}
+.dialog .body{padding:var(--space-3) var(--space-5) var(--space-5);color:var(--color-label-neutral);font-size:14px;line-height:1.5}
+.dialog .ft{display:flex;justify-content:flex-end;gap:var(--space-2);padding:0 var(--space-5) var(--space-5)}
+.dialog--sheet{width:100%;border-radius:var(--radius-16) var(--radius-16) 0 0}
+/* backdrop(딤) */
+.dialog-backdrop{position:fixed;inset:0;background:var(--color-material-dimmer);display:flex;align-items:center;justify-content:center;padding:var(--space-6);z-index:200}

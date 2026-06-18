@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>수요예측 리스트</title>
+<link rel="stylesheet" href="../../../packages/design-system/tokens.css">
+<link rel="stylesheet" href="../../../packages/design-system/typography.css">
+<link rel="stylesheet" href="../../../packages/fonts/pretendard/pretendard.css">
+<link rel="stylesheet" href="../../../packages/components/gnb/gnb.css">
+<link rel="stylesheet" href="../../../packages/components/layout/layout.css">
+<link rel="stylesheet" href="../../../packages/components/tooltip/tooltip.css">
+<!-- 미니차트: Recharts(+React) CDN. 오프라인이면 차트는 빈 영역으로 폴백. 개발 핸드오프 시 Recharts 사용 신호. -->
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/recharts@2/umd/Recharts.min.js"></script>
+<!--
+  수요예측 리스트 — Figma "Deepflow All UI"(1038:274) + 카테고리 매크로 모달(1004:705) 기반.
+  전체 반응형. 테이블(정렬·숨김·열너비조절·행상태)은 설정 기반 렌더. 색·간격·타이포·아이콘은 토큰만.
+-->
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--color-background-normal-normal);color:var(--color-label-normal);
+       font-family:Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+  /* 스크롤바(DDS scrollbar.css와 동일): track 4 · thumb 2.8(transparent border+background-clip) */
+  *{scrollbar-width:thin;scrollbar-color:var(--color-line-normal-neutral) transparent}
+  *::-webkit-scrollbar{width:4px;height:4px}
+  *::-webkit-scrollbar-track{background:transparent}
+  *::-webkit-scrollbar-thumb{background-color:var(--color-line-normal-neutral);border-radius:var(--radius-max);
+                             border:0.6px solid transparent;background-clip:content-box}
+  *::-webkit-scrollbar-thumb:hover{background-color:var(--color-label-assistive)}
+  /* 숫자(tabular)는 자간 정상화 — 본문/라벨 타이포의 한글용 양수 letter-spacing이 숫자를 넓게 벌리는 문제 해결 */
+  [style*="tabular-nums"],.fchip b,.dt-avg b,.catcell .r,.cnum,.hit,.aivs,.num,.num-dim,.cfgin,.thr-cell{letter-spacing:normal}
+  /* 모달 내 숫자 입력 필드: 위/아래 스피너 제거 → 직접 입력 (모든 모달 공통) */
+  input[type=number]{-moz-appearance:textfield;appearance:textfield}
+  input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  /* ===== 스크롤 모델(전역): 앱 셸을 뷰포트 높이로 고정 → 내부 .scrollwrap 만 세로 스크롤.
+     ⇒ 탑바 고정 · 좌측 네비(GNB) 고정(안 움직임) · 요약 매트릭스는 데이터테이블이 위로 덮으며 가려짐. ===== */
+  html,body{height:100%;overflow:hidden}
+  .app-shell{height:100vh;min-height:0;overflow:hidden}
+  .app-shell__nav{height:100vh;position:sticky;top:0;align-self:flex-start}   /* GNB: 스크롤 고정 */
+  .app-shell__main{background:var(--color-background-normal-normal);overflow:hidden;min-width:0;height:100vh;position:relative}
+  /* GNB Setting 패널 토글 (DDS Side Navigation Type=Setting) */
+  .gnb-setting{display:none}
+  .gnb.is-setting .gnb-main,.gnb.is-setting>.gnb-bottom{display:none}
+  .gnb.is-setting .gnb-setting{display:flex;flex-direction:column;justify-content:space-between;flex:1 1 auto;width:100%;min-height:0}
+  .gnb-setting-main{display:flex;flex-direction:column;gap:var(--space-6)}
+  .set-section{display:flex;flex-direction:column;gap:var(--space-1)}
+  .set-label{color:var(--color-label-assistive);padding:var(--space-1) var(--space-2)}
+  .lang-sel{display:inline-flex;align-items:center;gap:var(--space-1);border:1px solid var(--color-line-normal-normal);
+            border-radius:var(--radius-6);background:transparent;color:var(--color-label-normal);cursor:pointer;padding:6px var(--space-3)}
+  .lang-sel:hover{background:var(--color-interaction-hover)}
+  /* DDS Switch/Mode — 세그먼트 토글(라이트|다크) */
+  .mode-switch{display:inline-flex;gap:2px;padding:2px;border-radius:var(--radius-max);
+               background:var(--color-fill-normal);border:1px solid var(--color-line-normal-normal)}
+  .mode-seg{width:34px;height:28px;border:none;background:transparent;border-radius:var(--radius-max);
+            display:grid;place-items:center;cursor:pointer;color:var(--color-label-assistive)}
+  .mode-seg svg{width:16px;height:16px}
+  .mode-seg.is-active{background:var(--color-background-elevated-normal);color:var(--color-label-normal);box-shadow:var(--shadow-xs)}
+  .ico{display:inline-grid;place-items:center}
+  .ico svg{display:block;width:100%;height:100%}   /* 아이콘 정사각 유지(찌그러짐 방지) */
+  button{font:inherit}
+  button svg{display:block}   /* 아이콘 버튼 baseline 갭 제거 → 정확한 센터 정렬 */
+
+  /* ===== ① Top Bar ===== */
+  /* 탑바: 스크롤 고정. 제목·중앙그룹·기준설정 사이 최소 간격 48(이하로는 안 줄고 멈춤) */
+  .topbar{display:flex;align-items:center;gap:var(--space-6);height:56px;padding:var(--space-2) var(--space-5);flex:0 0 auto;
+          background:var(--color-background-normal-normal);border-bottom:1px solid var(--color-line-normal-alternative);min-width:max-content}
+  .topbar .title{white-space:nowrap;flex:1 1 0;min-width:0}
+  .topbar .title .d1{color:var(--color-label-neutral)}   /* 수요예측: 한 단계 down */
+  .topbar .title .d0{color:var(--color-label-normal)}    /* 리스트: 그대로 */
+  .topbar .center{display:flex;align-items:center;gap:var(--space-3);flex:0 0 auto}   /* 가운데 그룹 */
+  .topbar .right{flex:1 1 0;display:flex;justify-content:flex-end}                    /* 기준 설정: 우측 마진 */
+
+  /* 월간/주간 토글 — pill + 슬라이딩 blue knob (컴팩트) */
+  .seg{position:relative;display:inline-flex;background:var(--color-fill-normal);border-radius:var(--radius-max);padding:3px}
+  .seg-knob{position:absolute;top:3px;left:3px;height:30px;width:calc(50% - 3px);
+            background:var(--color-accent-blue);border-radius:var(--radius-max);transition:transform .24s cubic-bezier(.4,0,.2,1);z-index:0}
+  .seg.is-2 .seg-knob{transform:translateX(100%)}
+  .seg button{position:relative;z-index:1;flex:1 1 0;min-width:54px;border:none;background:transparent;height:30px;
+              padding:0 var(--space-4);border-radius:var(--radius-max);color:var(--color-label-neutral);cursor:pointer;
+              transition:color .22s;font-size:14px}
+  .seg button.on{color:var(--color-static-white);font-weight:500}
+
+  .select{height:32px;display:inline-flex;align-items:center;gap:var(--space-2);
+          padding:0 var(--space-3);border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-8);
+          background:var(--color-background-elevated-normal);color:var(--color-label-normal);cursor:pointer;white-space:nowrap}
+  .select.placeholder{color:var(--color-label-assistive)}
+  .select .ico{color:var(--color-label-alternative)}
+  .tgt-label{color:var(--color-label-neutral);white-space:nowrap}
+  .topsel{height:32px;padding:0 var(--space-7) 0 var(--space-3);border:1px solid var(--color-line-normal-normal);
+          border-radius:var(--radius-8);background:var(--color-background-elevated-normal);color:var(--color-label-normal);
+          cursor:pointer;font-family:inherit;-webkit-appearance:none;appearance:none;outline:none;
+          background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none'><path d='M6 9l6 6 6-6' stroke='%2347484f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+          background-repeat:no-repeat;background-position:right var(--space-3) center}
+  .topsel:focus{border-color:var(--color-accent-blue)}
+  /* DDS Menu 드롭다운(커스텀 셀렉트) */
+  .ddsel{position:relative;flex:0 0 auto}
+  .ddsel-btn{width:100%;height:32px;padding:0 var(--space-3);border:1px solid var(--color-line-normal-normal);
+             border-radius:var(--radius-8);background:var(--color-background-elevated-normal);color:var(--color-label-normal);
+             cursor:pointer;font:inherit;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);white-space:nowrap}
+  .ddsel-btn:hover{background:var(--color-interaction-hover)}
+  .ddsel-btn .chev{width:16px;height:16px;color:var(--color-label-alternative);flex:0 0 auto}
+  .ddmenu{display:none;position:absolute;top:calc(100% + var(--space-1));left:0;min-width:100%;z-index:70;
+          background:var(--color-background-elevated-normal);border:1px solid var(--color-line-normal-normal);
+          border-radius:var(--radius-10);box-shadow:var(--shadow-md);padding:var(--space-1)}
+  .ddmenu.open{display:block}
+  .menu-item{display:flex;align-items:center;width:100%;height:32px;padding:0 var(--space-3);gap:var(--space-2);
+             border:none;background:transparent;cursor:pointer;font:inherit;font-size:13px;color:var(--color-label-normal);
+             border-radius:var(--radius-6);white-space:nowrap;text-align:left}
+  .menu-item:hover{background:var(--color-interaction-hover)}
+  .menu-item.sel{color:var(--color-accent-blue);font-weight:600;background:var(--color-accent-blue-subtle)}
+  .menu-label{padding:var(--space-1) var(--space-3) var(--space-half-1);color:var(--color-label-assistive)}
+  .menu-divider{height:1px;background:var(--color-line-normal-alternative);margin:var(--space-1) var(--space-2)}
+
+  /* ===== ② Summary View (상태 카드) — 데이터/카테고리 스크롤 시 collapse 되어 사라짐 ===== */
+  .summary{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-5);flex-wrap:nowrap;overflow:visible;
+           padding:var(--space-4) var(--space-5);background:var(--color-fill-normal);max-height:200px;
+           border-bottom:1px solid var(--color-line-normal-alternative);flex:0 0 auto;position:relative;z-index:1;
+           transition:max-height .22s ease,padding .22s ease,opacity .18s ease}
+  .summary.collapsed{max-height:0;padding-top:0;padding-bottom:0;opacity:0;overflow:hidden;border-bottom-color:transparent}
+  /* S&OP 마감 설정 팝오버가 열리면 요약을 메인행 위로 올려 가려지지 않게 */
+  .summary.pop-open{z-index:30}
+  /* 상태 카드: min160/max180 */
+  .card{background:transparent;border:none;border-radius:0;padding:0;display:flex;flex-direction:column;
+        gap:var(--space-half-1);flex:1 1 160px;min-width:160px;max-width:180px}
+  .card .clabel{display:flex;align-items:center;gap:var(--space-1);color:var(--color-label-neutral);white-space:nowrap}
+  .card .clabel .ico{width:18px;height:18px}
+  .card .cnum{color:var(--color-label-normal)}
+  .card .csub{color:var(--color-label-alternative);white-space:nowrap}
+  /* 전체 SKU 요약: 160 고정 */
+  .card--total{flex:0 0 160px;width:160px;min-width:160px;max-width:160px}
+  .card--total .cnum{color:var(--color-label-normal)}
+  .cdiv{width:1px;align-self:stretch;background:var(--color-line-normal-normal);flex:0 0 auto;margin:var(--space-1) 0}
+  /* S&OP 카드: 테두리 박스(label-neutral, 배경 elevated-normal, 코너 버튼 2x) */
+  .card--sop{position:relative;flex:0 0 auto;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-10);
+             background:var(--color-background-elevated-normal);
+             padding:var(--space-3) var(--space-9) var(--space-3) var(--space-4);flex-direction:column;justify-content:center;gap:var(--space-half-1);max-width:none}
+  .card--sop .col{display:flex;flex-direction:column;gap:var(--space-half-1)}
+  .sop-corner{position:absolute;right:var(--space-2);width:24px;height:24px;border:none;background:transparent;
+              color:var(--color-label-neutral);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:var(--radius-6)}
+  .sop-corner:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+  .sop-corner .ico{width:18px;height:18px;flex:0 0 auto}
+  .sop-gear{top:var(--space-2)}
+  .sop-nav{bottom:var(--space-2)}
+  /* 매트릭스 아이콘 컬러 */
+  .ic-over{color:var(--color-demand-overstock)}
+  .ic-low{color:var(--color-demand-low-in-stock)}
+  .ic-out{color:var(--color-demand-out-of-stock)}
+  .ic-flux{color:var(--color-demand-fluctuation)}
+  .ic-bias{color:var(--color-demand-bias)}
+
+  /* ===== Main row ===== */
+  /* 스크롤 영역: 요약(전체폭) + 메인행이 함께 세로 스크롤(탑바 고정) */
+  /* 워크스페이스: 페이지 스크롤 없음(탑바 아래 영역에 bound). 요약은 collapse로 사라지고 행/카테고리는 내부 스크롤 */
+  .scrollwrap{flex:1 1 auto;min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column}
+  /* 메인행: 카테고리 패널 | 테이블. 남은 공간을 채우고 내부에서 스크롤(뷰포트 bound, cut-off 없음) */
+  .mainrow{display:flex;align-items:stretch;flex:1 1 auto;min-height:0;min-width:0;background:var(--color-background-normal-normal)}
+
+  /* ③ Category Panel (기본 열림 / 확장 / 닫힘). overflow visible → 헤더가 페이지 스크롤 기준 sticky */
+  .catpanel{width:240px;flex:0 0 240px;background:var(--color-background-normal-normal);
+            border-right:1px solid var(--color-line-normal-normal);display:flex;flex-direction:column;min-height:0;overflow:visible;
+            transition:width .42s cubic-bezier(.25,.8,.25,1),flex-basis .42s cubic-bezier(.25,.8,.25,1)}   /* 펼침/축소: 바운스 없이 부드럽게 ease-out */
+  .catpanel.expanded{width:686px;flex:0 0 686px}
+  .catpanel.closed{display:none}
+  .cat-actions{display:flex;align-items:center;gap:var(--space-1);flex:0 0 auto}
+  .cat-vdiv{width:1px;height:16px;background:var(--color-line-normal-normal);flex:0 0 auto}
+  /* 확장: 멀티컬럼(대 | 중 | 소) */
+  .catcols{display:flex;flex:1 1 auto;min-height:0;overflow:hidden}
+  .catcol{flex:1 1 0;min-width:0;overflow-y:auto;padding:var(--space-2);border-right:1px solid var(--color-line-normal-alternative);display:flex;flex-direction:column;gap:2px}
+  .catcol:last-child{border-right:none}
+  .catcell{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);height:40px;padding:0 var(--space-3);
+           border-radius:var(--radius-6);cursor:pointer;color:var(--color-label-normal)}
+  .catcell:hover{background:var(--color-interaction-hover)}
+  .catcell.active{background:var(--color-interaction-active);font-weight:600}
+  .catcell .r{display:flex;align-items:center;gap:var(--space-1);color:var(--color-label-assistive);font-variant-numeric:tabular-nums;flex:0 0 auto}
+  .catcell .chev{width:14px;height:14px}
+  /* 라벨 바 카테고리 열기 버튼(패널 닫힘 시만) */
+  .dt-ticon{width:32px;height:32px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-8);
+            background:transparent;color:var(--color-label-neutral);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .dt-ticon:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+  .dt-ticon svg{width:18px;height:18px}
+  /* 카테고리 헤더: 카테고리 컬럼 최상단 고정. height = 첫번째 데이터테이블 상단바(JS) */
+  .cathead{display:flex;align-items:center;height:44px;padding:0 var(--space-4);gap:var(--space-2);flex:0 0 auto;
+           background:var(--color-background-normal-normal);border-bottom:1px solid var(--color-line-normal-alternative)}
+  .cathead .lead{display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0}
+  .cathead .lead .t{color:var(--color-label-normal);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cathead .vdiv{width:1px;height:20px;background:var(--color-line-normal-normal);flex:0 0 auto}
+  .iconbtn{width:24px;height:24px;border:none;background:transparent;color:var(--color-label-neutral);
+           display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:var(--radius-4);flex:0 0 auto}
+  .iconbtn:hover{background:var(--color-interaction-hover)}
+  .iconbtn svg{width:20px;height:20px;flex:0 0 auto}
+  .catlist{padding:var(--space-3);display:flex;flex-direction:column;gap:2px;overflow-y:auto;flex:1 1 auto;min-height:0;scroll-behavior:smooth;overscroll-behavior:contain}
+  .catnode{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);height:44px;
+           padding:0 var(--space-3) 0 var(--space-4);border-radius:var(--radius-8);
+           color:var(--color-label-neutral);cursor:pointer}
+  .catnode:hover{background:var(--color-interaction-hover)}
+  .catnode.active{color:var(--color-label-normal);font-weight:600;background:var(--color-interaction-active)}
+  .catnode .r{display:flex;align-items:center;gap:var(--space-2);color:var(--color-label-assistive);flex:0 0 auto}
+  .catnode.active .r{color:var(--color-label-neutral)}
+  .catnode .chev{color:var(--color-label-assistive);width:16px;height:16px}
+  /* 라벨이 길어도 줄바꿈 없이 한 줄 말줄임 → 고정 높이 행 밖으로 텍스트가 넘치지 않게 */
+  .catlabel{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* ④ Data Table Panel */
+  .tablepanel{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--color-background-normal-normal)}
+  /* 한 줄 유지: [검색·필터·숨김]=grp-l 한 묶음, [평균지표]=grp-r 한 묶음. 사이 최소 간격 24(--space-6). */
+  .tphead{display:flex;align-items:center;justify-content:space-between;gap:var(--space-6);flex-wrap:nowrap;
+          padding:var(--space-3) var(--space-5);flex:0 0 auto}
+  .tphead .grp-l{display:flex;align-items:center;gap:var(--space-4);flex-wrap:nowrap;flex:1 1 auto;min-width:0;overflow-x:auto}
+  .tphead .grp-r{display:flex;align-items:center;gap:var(--space-3);flex:0 0 auto}
+  .search{height:30px;min-width:240px;display:flex;align-items:center;gap:var(--space-2);
+          padding:6px var(--space-3);border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-8);
+          background:var(--color-background-elevated-normal);color:var(--color-label-assistive)}
+  .search input{border:none;outline:none;background:transparent;flex:1;min-width:0;color:var(--color-label-normal);font:inherit}
+  .search input::placeholder{color:var(--color-label-assistive)}
+  .search .ico{color:var(--color-label-neutral)}
+  .vdiv{width:1px;height:20px;background:var(--color-line-normal-normal);flex:0 0 auto}
+  .vdiv--neutral{background:var(--color-line-normal-neutral)}
+  .chips{display:flex;align-items:center;gap:var(--space-2)}
+  .fchip{display:inline-flex;align-items:center;gap:var(--space-1);height:28px;padding:0 var(--space-3);
+         border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+         background:transparent;cursor:pointer;color:var(--color-label-normal);white-space:nowrap;flex:0 0 auto}
+  .fchip .ico{width:18px;height:18px;flex:0 0 auto}
+  .fchip .lbl{color:var(--color-label-neutral)}
+  .fchip b{color:var(--color-label-assistive);font-weight:500;font-variant-numeric:tabular-nums}
+  .fchip:hover{background:var(--color-interaction-hover)}
+  /* 활성 칩: demand 색 보더 + subtle 배경(상태별). 단, 텍스트는 regular·label-normal 고정 */
+  .fchip.on .lbl,.fchip.on b{font-weight:400;color:var(--color-label-normal)}
+  .fchip.on[data-filter="over"]{background:var(--color-demand-overstock-subtle);border-color:var(--color-demand-overstock)}
+  .fchip.on[data-filter="short"]{background:var(--color-demand-low-in-stock-subtle);border-color:var(--color-demand-low-in-stock)}
+  .fchip.on[data-filter="stockout"]{background:var(--color-demand-out-of-stock-subtle);border-color:var(--color-demand-out-of-stock)}
+  .fchip.on[data-filter="yoy"]{background:var(--color-demand-fluctuation-subtle);border-color:var(--color-demand-fluctuation)}
+  .fchip.on[data-filter="bias"]{background:var(--color-demand-bias-subtle);border-color:var(--color-demand-bias)}
+  .hidewrap{display:flex;align-items:center;gap:var(--space-2);color:var(--color-label-normal);white-space:nowrap}
+  .hide-reset{display:none;align-items:center;gap:var(--space-1);height:24px;padding:0 var(--space-2);
+              border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+              background:transparent;color:var(--color-label-neutral);cursor:pointer}
+  .hide-reset .ico{width:14px;height:14px}
+  .hide-reset.show{display:inline-flex}
+  .avg{display:flex;align-items:center;gap:var(--space-2);white-space:nowrap}
+  .avg .k{color:var(--color-label-neutral)}
+  .avg .v{color:var(--color-label-normal);font-weight:600}
+
+  /* ③ 데이터테이블 라벨 바 (브레드크럼 + 평균 지표 + 검색) */
+  /* 바: 좌/우 그룹 사이 최소 간격 48(이하로 안 줄고 멈춤) */
+  .dtlbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);padding:var(--space-half-2) var(--space-5);
+          border-bottom:1px solid var(--color-line-normal-alternative);flex:0 0 auto;min-width:max-content;
+          background:var(--color-background-normal-normal)}   /* 상단 고정바 (1) */
+  .dt-left{display:flex;align-items:center;gap:var(--space-4);min-width:0}
+  .dt-ticon{color:var(--color-label-neutral);display:inline-flex}
+  .crumbwrap{position:relative}
+  /* 카테고리 브레드크럼: 표시 전용 — 인터랙션(호버/포인터) 없음 */
+  .crumb{display:flex;align-items:center;gap:var(--space-1);color:var(--color-label-normal);white-space:nowrap;
+         padding:var(--space-1) 0;font:inherit}
+  .crumb .ico{color:var(--color-label-assistive)}
+  .catpop{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:60;min-width:240px;max-height:360px;overflow:auto;
+          background:var(--color-background-elevated-normal);border:1px solid var(--color-line-normal-normal);
+          border-radius:var(--radius-10);box-shadow:var(--shadow-md);padding:var(--space-2)}
+  .catpop.open{display:block}
+  .catnode--back{width:100%;display:flex;align-items:center;gap:var(--space-1);height:36px;padding:0 var(--space-2);
+                 border:none;background:transparent;cursor:pointer;color:var(--color-label-neutral);
+                 border-bottom:1px solid var(--color-line-normal-alternative);margin-bottom:var(--space-1);font:inherit}
+  .catnode--back svg{width:16px;height:16px}
+  .catpop .catnode{height:38px;border-radius:var(--radius-6);padding:0 var(--space-2)}
+  .dtlbar .vdiv{height:16px}
+  .dt-avg{display:flex;align-items:center;gap:var(--space-2);white-space:nowrap}
+  .dt-avg .k{color:var(--color-label-neutral)}
+  .dt-avg b{color:var(--color-label-normal);font-weight:600;font-variant-numeric:tabular-nums}
+  .dt-search{height:32px;width:240px;flex:0 0 auto}
+  /* 필터 바 (상태 칩 + 숨김) */
+  .dtfbar{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-12);padding:var(--space-3) var(--space-5);
+          border-bottom:1px solid var(--color-line-normal-alternative);flex:0 0 auto;min-width:max-content;
+          background:var(--color-background-normal-normal)}   /* 상단 고정바 (2) */
+  .dtf-left{display:flex;align-items:center;gap:var(--space-4)}   /* [상태 칩] | [열 숨김] 한 묶음, 사이 divider */
+  .dt-hidewrap{display:inline-flex;align-items:center;gap:var(--space-2);flex:0 0 auto}
+  .dt-hide{color:var(--color-label-normal);white-space:nowrap}
+  .dt-restore{height:22px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-4);background:transparent;
+              color:var(--color-label-neutral);cursor:pointer;padding:0 var(--space-2);font-family:inherit;white-space:nowrap;
+              display:inline-flex;align-items:center}   /* font:inherit 금지 — t-* 타이포 클래스의 font-size 가 적용되도록 family 만 상속 */
+  .dt-restore:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+  /* 기준 설정 버튼 */
+  .btn-basic{display:inline-flex;align-items:center;gap:var(--space-1);height:32px;padding:0 var(--space-3);font-size:13px;
+             border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-8);
+             background:var(--color-background-elevated-normal);color:var(--color-label-normal);cursor:pointer;white-space:nowrap}
+  .btn-basic:hover{background:var(--color-interaction-hover)}
+  .btn-basic .ico{width:16px;height:16px}
+
+  /* ===== 테이블 ===== */
+  .tablescroll{flex:1 1 auto;overflow:auto;min-width:0;min-height:0;scroll-behavior:smooth;overscroll-behavior:contain}   /* 행은 여기서 스크롤(thead sticky) */
+  .ttable{min-width:max-content}
+  .trow{display:flex;align-items:stretch;border-bottom:1px solid var(--color-line-normal-alternative)}
+  /* thead: 불투명 background-normal 위에 fill 을 얹어 스크롤 시 행 비침 방지 */
+  .thead{position:sticky;top:0;z-index:5;border-bottom:1px solid var(--color-line-normal-neutral);
+         background:linear-gradient(var(--color-fill-normal),var(--color-fill-normal)),var(--color-background-normal-normal)}
+  .tc{display:flex;align-items:center;justify-content:center;gap:var(--space-1);padding:0 var(--space-3);
+      flex:0 0 auto;position:relative;min-width:0;border-right:1px solid var(--color-line-normal-alternative)}  /* 모든 열 divider */
+  .trow .tc:last-child{border-right:none}
+  .tc.col-pairl{border-right:none}   /* 3개월 평균 ↔ vs AI: 같은 비교쌍이라 사이 divider 제거 */
+  .thead .tc{height:38px;color:var(--color-label-neutral)}
+  .tbody .tc{height:66px}
+  .tc.col-sku{flex:1 1 auto;justify-content:flex-start;gap:var(--space-4)}   /* SKU(코드/ID·명) 열은 왼쪽 정렬, 그 외 셀은 가운데 정렬 */
+  .tc.col-chk{justify-content:center;padding:0;border-right:none}
+  .tc.col-star{justify-content:center;padding:0;border-right:none}   /* 체크·즐겨찾기 옆 divider 없음 */
+  .tc .th-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tc.base{background:var(--color-fill-normal)}
+  .tc.col-base{background:var(--color-background-normal-alternative)}   /* 기준월 열 회색 강조 */
+  .trow.tbody.is-selected .tc.col-base{background:var(--color-accent-blue-subtle)}   /* 선택 시 블루 */
+  .vcol{width:1px;align-self:stretch;background:var(--color-line-normal-neutral);flex:0 0 auto}
+
+  /* ── 좌측 고정 열(체크·즐겨찾기·SKU·상태): 가로 스크롤 시 sticky-left. left 값은 JS가 계산 ── */
+  .tc.is-frozen{position:sticky;z-index:2;background:var(--color-background-normal-normal)}
+  .thead .tc.is-frozen{background:linear-gradient(var(--color-fill-normal),var(--color-fill-normal)),var(--color-background-normal-normal)}
+  .trow.tbody:hover .tc.is-frozen{background:linear-gradient(var(--color-fill-normal),var(--color-fill-normal)),var(--color-background-normal-normal)}
+  .trow.tbody.is-selected .tc.is-frozen{background:linear-gradient(var(--color-accent-blue-subtle),var(--color-accent-blue-subtle)),var(--color-background-normal-normal)}
+  .tc.frozen-edge{box-shadow:2px 0 4px -1px rgba(0,0,0,.06)}   /* 고정/스크롤 경계 표시 */
+
+  /* ── 헤더 컨트롤: 정렬·숨김(호버 시 노출) + 임계값(기본 노출, 호버 시 순서버튼 옆으로) + 리사이즈 ── */
+  .th-sortind{display:inline-flex;width:14px;height:14px;color:var(--color-accent-blue);flex:0 0 auto}
+  .th-icons{display:none;align-items:center;gap:var(--space-half-1);flex:0 0 auto}
+  /* 컨트롤(정렬/숨김/임계값)이 있는 헤더만 호버 시 라벨↔버튼 전환. SKU·상태처럼 컨트롤 없는 헤더는 호버해도 변화 없음 */
+  .thead .tc.th-has-ctl:hover .th-icons{display:inline-flex}
+  .thead .tc.th-has-ctl:hover .th-label,
+  .thead .tc.th-has-ctl:hover .th-sortind{display:none}
+  /* 정렬·숨김·임계값 3버튼 동일 사이즈 (버튼 24×24, 아이콘 18, weight 1.5) */
+  .th-ico{width:24px;height:24px;border:none;background:transparent;color:var(--color-label-neutral);cursor:pointer;
+          display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-6);flex:0 0 auto}
+  .th-ico svg{width:18px;height:18px;flex:0 0 auto}   /* flex 압축 방지 — 정렬·숨김 아이콘이 12px로 찌그러지던 문제 */
+  .th-ico:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+  .th-ico.th-sort.on{color:var(--color-accent-blue)}
+  /* 임계값 버튼: 비호버 시 숨김(라벨만 노출 → 라벨 잘림 방지), 호버 시 정렬·숨김과 함께 노출 */
+  .th-cfg{display:none;margin-left:var(--space-half-1)}
+  .thead .tc.th-has-ctl:hover .th-cfg{display:inline-flex}
+  .th-cfg:hover{background:var(--color-accent-blue-subtle);color:var(--color-accent-blue)}
+  /* 열 너비 조정 핸들: 헤더~본문 전체 열 divider 위 호버 시 knob 노출 */
+  .th-rz{position:absolute;top:0;right:-4px;width:9px;height:100vh;cursor:col-resize;z-index:6}
+  .th-rz::after{content:"";position:absolute;top:11px;height:16px;right:4px;width:3px;border-radius:var(--radius-max);background:transparent}
+  .th-rz:hover::after,.th-rz.drag::after{background:var(--color-accent-blue)}  /* divider 어디서든 호버 시 knob */
+
+  /* 데이터 셀 내용 */
+  .star{width:20px;height:20px;cursor:pointer;flex:0 0 auto;display:grid;place-items:center;color:var(--color-label-assistive)}
+  .star.on{color:var(--color-accent-blue)}
+  .skuinfo{display:flex;flex-direction:column;gap:var(--space-half-1);min-width:0}
+  .skuinfo .code{color:var(--color-label-normal)}
+  .skuinfo .name{color:var(--color-label-alternative)}
+  .num{color:var(--color-label-normal)}
+  .acc--low{color:var(--color-status-cautionary);display:inline-flex;align-items:center;gap:var(--space-half-1)}  /* 정확도 60% 미만 — 저신뢰 */
+  .acc--low .acc-ic{width:14px;height:14px;flex:0 0 auto}
+  .num-dim{color:var(--color-label-neutral)}            /* 정확도·3M·6M·리드타임: 한 단계 down */
+  .num-fc{color:var(--color-role-forecast)}
+  .chartph{display:inline-block;width:120px;height:36px;border-radius:var(--radius-8);overflow:hidden}
+  .chartph:empty{background:var(--color-background-normal-alternative)}  /* 오프라인(차트 미마운트) 폴백 */
+  .fc-focus{border:1px solid var(--color-accent-blue);border-radius:var(--radius-6);padding:3px var(--space-2);
+            color:var(--color-role-forecast);font-weight:600}
+
+  /* 체크박스 (SVG 체크) */
+  .cbox{width:18px;height:18px;border:1.5px solid var(--color-line-normal-normal);border-radius:var(--radius-4);
+        display:grid;place-items:center;cursor:pointer;background:var(--color-background-elevated-normal);flex:0 0 auto}
+  .cbox .ico{width:12px;height:12px;color:var(--color-static-white);opacity:0}
+  .cbox .ico svg{stroke-width:3}
+  .cbox.on{background:var(--color-accent-blue);border-color:var(--color-accent-blue)}
+  .cbox.on .ico{opacity:1}
+
+  /* 상태 칩 — DDS Tag/Demand (아이콘+텍스트, 테두리) */
+  .tag{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-half-1);
+       padding:var(--space-half-1) var(--space-2);border-radius:var(--radius-6);border:1px solid;white-space:nowrap;font-weight:600}
+  .tag .ico{width:14px;height:14px;flex:0 0 auto}
+  .tags{display:flex;align-items:center;justify-content:center;gap:var(--space-1);flex-wrap:wrap}
+  .tag--normal{background:var(--color-fill-normal);border-color:var(--color-line-normal-normal);color:var(--color-label-assistive)}
+  .tag--over{background:var(--color-demand-overstock-subtle);color:var(--color-demand-overstock)}
+  .tag--low{background:var(--color-demand-low-in-stock-subtle);color:var(--color-demand-low-in-stock)}
+  .tag--out{background:var(--color-demand-out-of-stock-subtle);color:var(--color-demand-out-of-stock)}
+  .tag--flux{background:var(--color-demand-fluctuation-subtle);color:var(--color-demand-fluctuation)}
+  .tag--bias{background:var(--color-demand-bias-subtle);color:var(--color-demand-bias)}
+
+  /* ── 행 4가지 상태 ── */
+  .trow.tbody:hover{background:var(--color-fill-normal)}                                   /* Hover */
+  .trow.tbody.is-selected{background:var(--color-accent-blue-subtle)}                      /* Selected(체크) */
+  .trow.tbody.is-active{background:var(--color-interaction-active-accent);                 /* Active(focus) */
+                        box-shadow:inset 2px 0 0 var(--color-accent-blue)}
+  .trow.tbody.is-active.is-selected{background:var(--color-interaction-active-accent)}
+  .trow.tbody.is-active .tc.base,.trow.tbody.is-selected .tc.base{background:transparent}
+
+  /* ===== 카테고리 매크로 모달 ===== */
+  .backdrop{position:fixed;inset:0;background:var(--color-material-dimmer);display:none;
+            align-items:center;justify-content:center;z-index:100;padding:var(--space-6)}
+  .backdrop.show{display:flex}
+  .modal{width:min(680px,100%);background:var(--color-background-elevated-normal);border-radius:var(--radius-16);
+         box-shadow:var(--shadow-xl);overflow:hidden;display:flex;flex-direction:column;max-height:80vh}
+  .modal-h{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);
+           padding:var(--space-4) var(--space-5);border-bottom:1px solid var(--color-line-normal-alternative)}
+  .modal-h .ttl{display:flex;align-items:center;gap:var(--space-2);color:var(--color-label-normal)}
+  .modal-h .ttl .c{color:var(--color-label-assistive)}
+  .modal-search{margin:var(--space-4) var(--space-5) var(--space-2)}
+  .mcols{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:var(--space-2) var(--space-5) var(--space-5);
+         overflow:auto;min-height:0}
+  .mcol{border-right:1px solid var(--color-line-normal-alternative);padding:0 var(--space-2)}
+  .mcol:last-child{border-right:none}
+  .mrow{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);height:40px;
+        padding:0 var(--space-3);border-radius:var(--radius-6);cursor:pointer;color:var(--color-label-normal)}
+  .mrow:hover{background:var(--color-interaction-hover)}
+  .mrow.active{background:var(--color-interaction-active)}
+  .mrow .c{color:var(--color-label-assistive)}
+
+  /* ===== 카드 보조 라벨(임계값 표시) ===== */
+  .card .csub{color:var(--color-label-alternative);white-space:nowrap}
+
+  /* ===== S&OP 마감 설정 팝오버 ===== */
+  .sop-box{position:relative}
+  .sop-box.urgent{box-shadow:inset 0 0 0 1px var(--color-status-negative)}
+  .sop-pop{display:none;position:absolute;top:calc(100% + var(--space-2));right:0;width:288px;
+           background:var(--color-background-elevated-normal);border:1px solid var(--color-line-normal-normal);
+           border-radius:var(--radius-12);box-shadow:var(--shadow-xl);z-index:60;cursor:default;text-align:left}
+  .sop-pop.open{display:block}
+  .sop-ph{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--color-line-normal-alternative);color:var(--color-label-normal)}
+  .sop-pb{padding:var(--space-4)}
+  .sop-pf{padding:var(--space-3) var(--space-4);border-top:1px solid var(--color-line-normal-alternative);
+          display:flex;justify-content:flex-end;gap:var(--space-2);background:var(--color-background-normal-alternative);
+          border-radius:0 0 var(--radius-12) var(--radius-12)}
+  .sop-seg{display:flex;background:var(--color-fill-normal);border-radius:var(--radius-8);padding:3px;margin-bottom:var(--space-3)}
+  .sop-seg button{flex:1;padding:var(--space-2);border:none;background:none;border-radius:var(--radius-6);
+                  color:var(--color-label-neutral);cursor:pointer;font:inherit}
+  .sop-seg button.on{background:var(--color-background-elevated-normal);color:var(--color-label-normal);font-weight:600;box-shadow:var(--shadow-xs)}
+  .sop-fl{color:var(--color-label-neutral);margin-bottom:var(--space-half-2)}
+  .fld{width:100%;height:34px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-8);
+       padding:0 var(--space-3);color:var(--color-label-normal);background:var(--color-background-elevated-normal);
+       outline:none;font:inherit}
+  .fld:focus{border-color:var(--color-accent-blue)}
+  .sop-note{color:var(--color-label-neutral);margin-top:var(--space-3)}
+  .sop-prev{margin-top:var(--space-3);background:var(--color-accent-blue-subtle);border-radius:var(--radius-8);
+            padding:var(--space-2) var(--space-3);display:flex;align-items:center;justify-content:space-between}
+  .dn{color:var(--color-status-negative);border:1px dashed var(--color-status-negative);border-radius:var(--radius-4);padding:0 var(--space-1);margin-left:var(--space-1)}
+  .dn.calm{color:var(--color-label-neutral);border-color:var(--color-line-normal-normal)}
+  .btn-pri{border:none;border-radius:var(--radius-6);padding:var(--space-half-2) var(--space-3);
+           background:var(--color-primary-normal);color:var(--color-inverse-label);font-weight:600;cursor:pointer;font:inherit}
+  .btn-gh{border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);padding:var(--space-half-2) var(--space-3);
+          background:var(--color-background-elevated-normal);color:var(--color-label-normal);cursor:pointer;font:inherit}
+
+  /* ===== 프리셋 · 임계값 버튼 ===== */
+  .tbtn{display:inline-flex;align-items:center;gap:var(--space-1);height:30px;padding:0 var(--space-3);
+        border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-8);background:var(--color-background-elevated-normal);
+        color:var(--color-label-normal);cursor:pointer;white-space:nowrap}
+  .tbtn:hover{background:var(--color-interaction-hover)}
+  .tbtn .ico{width:15px;height:15px;color:var(--color-label-neutral)}
+  .preset-wrap{position:relative}
+  .preset-chip{display:inline-flex;align-items:center;gap:var(--space-1);height:30px;padding:0 var(--space-3);
+               border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-max);
+               background:var(--color-background-elevated-normal);color:var(--color-label-normal);cursor:pointer;white-space:nowrap}
+  .preset-chip.on{background:var(--color-accent-blue-subtle);border-color:var(--color-accent-blue);color:var(--color-accent-blue)}
+  .preset-menu{display:none;position:absolute;top:calc(100% + var(--space-1));left:0;min-width:180px;
+               background:var(--color-background-elevated-normal);border:1px solid var(--color-line-normal-normal);
+               border-radius:var(--radius-8);box-shadow:var(--shadow-lg);z-index:80;padding:var(--space-1)}
+  .preset-menu.open{display:block}
+  .preset-item{padding:var(--space-2) var(--space-3);border-radius:var(--radius-6);cursor:pointer;
+               color:var(--color-label-normal);display:flex;align-items:center;justify-content:space-between}
+  .preset-item:hover{background:var(--color-interaction-hover)}
+  .preset-item.sel{background:var(--color-accent-blue-subtle);color:var(--color-accent-blue);font-weight:600}
+
+  /* ===== 적중률 / AI vs 3M 셀 ===== */
+  .hit{font-weight:600;font-variant-numeric:tabular-nums}
+  .hit--ok{color:var(--color-label-normal)}                 /* 정상 범위: 중립(이상치만 강조) */
+  .hit--bad{color:var(--color-status-negative)}
+  .hit--na{color:var(--color-label-assistive);font-weight:500}
+  .aivs{display:flex;flex-direction:column;align-items:flex-end;gap:1px;font-variant-numeric:tabular-nums}
+  .aivs .v{color:var(--color-label-normal)}
+  .aivs .s{color:var(--color-label-assistive);font-size:10px}
+  .aivs.exceed .v,.aivs.exceed .s{color:var(--color-status-negative);font-weight:600}
+
+  /* 강조 예측 셀(리드타임 발주 시점) */
+  .fc-hl{display:inline-block;border:1.5px solid var(--color-accent-blue);background:var(--color-background-elevated-normal);
+         border-radius:var(--radius-6);padding:2px var(--space-2);font-weight:600;color:var(--color-role-forecast);
+         font-variant-numeric:tabular-nums;min-width:42px;text-align:center}
+
+  /* ===== 헤더 설정 기어 ===== */
+  /* th-cfg 는 th-ico 와 동일 사이즈(24/20)로 통일. 색만 별도(위 .th-ico.th-cfg:hover). */
+  .th-cfg svg{flex:0 0 auto}
+  /* ===== 공용 모달 셸(.mback/.mcard) — 적중률·vs AI·S&OP 설정 (기준 설정 모달과 동일 톤) ===== */
+  .mback{display:none;position:fixed;inset:0;background:var(--color-material-dimmer);z-index:200;
+         align-items:flex-start;justify-content:center;padding:48px var(--space-4);overflow-y:auto}
+  .mback.open{display:flex}
+  /* 팝오버형(적중률·vs AI·S&OP): 딤 없이 트리거 위치에서 그림자로 띄움 (위치는 JS가 계산) */
+  .mback--pop{background:transparent;padding:0;overflow:visible;display:none}
+  .mback--pop.open{display:block}
+  .mback--pop .mcard{position:fixed}
+  /* 등장 — 바운스 없이 부드러운 ease-out (페이드 + 미세 슬라이드) */
+  @keyframes mpop{from{opacity:0;transform:translateY(-4px) scale(.99)}to{opacity:1;transform:none}}
+  .mback.open .mcard,.thrback.open .thrmodal{animation:mpop .26s cubic-bezier(.16,1,.3,1)}
+  @media (prefers-reduced-motion:reduce){.mback.open .mcard,.thrback.open .thrmodal,.catpanel{animation:none;transition:none}}
+  .mcard{width:420px;max-width:100%;background:var(--color-background-elevated-normal);border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-16);
+         box-shadow:var(--shadow-xl);overflow:hidden;align-self:flex-start}
+  .mcard-h{padding:var(--space-4) var(--space-5) 0}
+  .mcard-h .ttl{color:var(--color-label-normal)}
+  .mcard-h .sub{color:var(--color-label-neutral);margin-top:var(--space-half-2);line-height:1.5}
+  .mcard-b{padding:var(--space-4) var(--space-5);font-size:14px}   /* 본문 텍스트 한 단계 ↓ (15→14) */
+  .mcard-f{padding:var(--space-3) var(--space-5);display:flex;justify-content:flex-end;gap:var(--space-2)}
+  /* 입력 박스(한 줄) — 배경 없이 border만 */
+  .m-fbox{border:1px solid var(--color-line-normal-normal);
+          border-radius:var(--radius-8);padding:var(--space-3) var(--space-4);display:flex;align-items:center;gap:var(--space-2)}
+  .m-fbox .fl{color:var(--color-label-neutral);flex:0 0 auto;margin-right:var(--space-2)}
+  .m-fbox .u{color:var(--color-label-assistive)}
+  .m-fbox .tilde{color:var(--color-label-assistive);padding:0 var(--space-1)}
+  /* 숫자 입력: default / focus 두 상태만 (의미 없는 색 테두리 사용 안 함) */
+  .m-num{width:64px;height:34px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+         text-align:center;outline:none;font-variant-numeric:tabular-nums;letter-spacing:normal;font:inherit;
+         background:var(--color-background-elevated-normal);color:var(--color-label-normal)}
+  .m-num:focus{border-color:var(--color-accent-blue)}
+  .m-reset{margin-left:auto;width:30px;height:30px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+           background:var(--color-background-elevated-normal);color:var(--color-label-neutral);cursor:pointer;display:grid;place-items:center;flex:0 0 auto}
+  .m-reset:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+  .m-reset svg{width:15px;height:15px}
+  /* S&OP 모달 전용 폭(드롭다운 2개 들어감) */
+  .mcard--sop{width:436px}
+  .m-fl{color:var(--color-label-neutral);margin-bottom:var(--space-half-2)}
+
+  /* ===== shadcn 스타일 캘린더 (S&OP 직접 입력) ===== */
+  .cal{border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-10);padding:var(--space-3);background:var(--color-background-elevated-normal)}
+  .cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-2)}
+  .cal-h .mlabel{font-weight:600;color:var(--color-label-normal)}
+  .cal-nav{width:28px;height:28px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+           background:var(--color-background-elevated-normal);color:var(--color-label-neutral);cursor:pointer;display:grid;place-items:center}
+  .cal-nav:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+  .cal-nav svg{width:16px;height:16px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .cal-wd{text-align:center;color:var(--color-label-assistive);height:30px;line-height:30px}
+  .cal-day{height:34px;border:none;background:none;border-radius:var(--radius-6);cursor:pointer;color:var(--color-label-normal);
+           font:inherit;font-variant-numeric:tabular-nums;letter-spacing:normal}
+  .cal-day:hover{background:var(--color-interaction-hover)}
+  .cal-day.muted{color:var(--color-label-disable)}
+  .cal-day.today{box-shadow:inset 0 0 0 1px var(--color-line-solid-normal);font-weight:700}
+  .cal-day.sel{background:var(--color-accent-blue);color:var(--color-static-white);font-weight:600}
+  .cal-day.sel:hover{background:var(--color-accent-blue)}
+
+  /* ===== 일괄 선택 바: 데이터테이블 상단(필터바 아래) · accent-blue-subtle ===== */
+  .bulkbar{display:none;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-5);flex:0 0 auto;
+           background:var(--color-accent-blue-subtle);color:var(--color-label-normal);
+           border-bottom:1px solid var(--color-line-normal-alternative)}
+  .bulkbar.show{display:flex}
+  .bulkbar .bcnt{color:var(--color-label-normal)}
+  .bulkbar .bdiv{width:1px;height:16px;background:var(--color-line-normal-normal)}
+  .bbtn{display:inline-flex;align-items:center;gap:var(--space-1);height:32px;padding:0 var(--space-3);
+        border-radius:var(--radius-6);cursor:pointer;font:inherit;white-space:nowrap}
+  /* Solid: accent-blue 채움 + 흰 텍스트(주 CTA), Line: 흰 배경 + 보더(보조) */
+  .bbtn--solid{background:var(--color-accent-blue);color:var(--color-static-white);border:none;font-weight:500}
+  .bbtn--solid:hover{background:var(--color-accent-blue-hover)}
+  .bbtn--line{background:var(--color-background-elevated-normal);color:var(--color-label-normal);border:1px solid var(--color-line-normal-normal)}
+  .bbtn--line:hover{background:var(--color-interaction-hover)}
+
+  /* ===== 스파크라인 ===== */
+  .spark{position:relative;display:inline-block}
+  .spark svg{display:block}
+  .spark .tip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 4px);
+              background:var(--color-label-normal);color:var(--color-static-white);padding:var(--space-2) var(--space-3);
+              border-radius:var(--radius-6);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:50;line-height:1.5}
+  .spark:hover .tip{opacity:1}
+  .spark .tip table td{padding:0 var(--space-1)}
+  .spark .tip table td:first-child{color:var(--color-line-normal-alternative)}
+
+  /* ===== 임계값 설정 모달 ===== */
+  .thrback{display:none;position:fixed;inset:0;background:var(--color-material-dimmer);z-index:200;
+           align-items:flex-start;justify-content:center;padding:48px var(--space-4);overflow-y:auto}
+  .thrback.open{display:flex}
+  .thrmodal{width:600px;max-width:100%;background:var(--color-background-elevated-normal);border-radius:var(--radius-16);
+            box-shadow:var(--shadow-xl);overflow:hidden}
+  .thr-h{padding:var(--space-4) var(--space-5);border-bottom:1px solid var(--color-line-normal-alternative);
+         display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-4)}
+  .thr-h .ttl{display:flex;align-items:center;gap:var(--space-2);color:var(--color-label-normal)}
+  .thr-h .ttl svg{width:19px;height:19px;color:var(--color-accent-blue)}
+  .thr-h .sub{color:var(--color-label-neutral);margin-top:var(--space-half-2);line-height:1.5;font-size:13px}
+  .thr-b{padding:var(--space-5);font-size:14px}   /* 본문 텍스트 한 단계 ↓ (15→14) */
+  .thr-f{padding:var(--space-3) var(--space-5);border-top:1px solid var(--color-line-normal-alternative);
+         display:flex;justify-content:flex-end;gap:var(--space-2);background:var(--color-background-normal-alternative)}
+  /* 섹션 헤더: 아이콘 + 제목 + 부제 + (우측) 초기화 버튼 */
+  .thr-sec{display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-3)}
+  .thr-sec .ic{width:20px;height:20px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;color:var(--color-label-normal)}
+  .thr-sec .ic svg{width:18px;height:18px}
+  .thr-sec .st{color:var(--color-label-normal);font-weight:500}   /* 섹션 타이틀: medium */
+  .thr-sec .sd{color:var(--color-label-assistive)}
+  .thr-secreset{margin-left:auto;display:inline-flex;align-items:center;gap:var(--space-half-2);color:var(--color-label-neutral);
+                border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);padding:var(--space-half-1) var(--space-2);
+                background:var(--color-background-elevated-normal);cursor:pointer;font:inherit;flex:0 0 auto}
+  .thr-secreset:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+  .thr-secreset svg{width:13px;height:13px}
+  .thr-gbox{border:1px solid var(--color-line-normal-normal);   /* 배경 없이 border만 */
+            border-radius:var(--radius-8);padding:var(--space-3) var(--space-4);margin-bottom:var(--space-2)}
+  /* 박스 안 필드: 라벨 | 입력 | 단위, 필드 사이 세로 구분선 */
+  .thr-fields{display:flex;gap:0;flex-wrap:wrap;align-items:center;color:var(--color-label-normal)}
+  .thr-fields label{display:inline-flex;align-items:center;gap:var(--space-half-2);padding:var(--space-half-2) var(--space-4)}
+  .thr-fields label:first-child{padding-left:0}
+  .thr-fields label + label{border-left:1px solid var(--color-line-normal-normal)}
+  .thr-num{width:54px;height:30px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+           text-align:center;outline:none;font-variant-numeric:tabular-nums;font:inherit;color:var(--color-label-normal);background:var(--color-background-elevated-normal)}
+  .thr-num:focus{border-color:var(--color-accent-blue)}
+  .thr-num.invalid{border-color:var(--color-status-negative);background:var(--color-status-negative-subtle)}
+  .thr-unit{color:var(--color-label-assistive)}
+  .thr-warn{display:none;color:var(--color-status-negative);margin-top:var(--space-2);align-items:center;gap:var(--space-half-2)}
+  .thr-warn.show{display:flex}
+  .thr-warn svg{width:14px;height:14px;flex:0 0 auto}
+  .thr-help{color:var(--color-label-assistive);margin:0 0 var(--space-3);line-height:1.6}
+  .thr-cathead{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-half-2)}
+  .thr-cathead .ct{color:var(--color-label-normal);font-weight:500;display:inline-flex;align-items:center;gap:var(--space-1);
+                   border:none;background:transparent;cursor:pointer;font:inherit;padding:var(--space-1) 0}
+  .thr-cathead .ct .cv{color:var(--color-label-assistive);display:inline-flex;transition:transform .15s}
+  .thr-cathead .ct .cv svg{width:14px;height:14px}
+  .thr-cathead .ct[aria-expanded="true"] .cv{transform:rotate(90deg)}
+  .thr-bulk{color:var(--color-label-neutral);border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+            padding:var(--space-half-1) var(--space-2);background:var(--color-background-elevated-normal);cursor:pointer;
+            display:inline-flex;align-items:center;gap:var(--space-1);font:inherit}
+  .thr-bulk:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+  .thr-div{border-top:1px solid var(--color-line-normal-alternative);margin:var(--space-4) 0}
+  .thr-treewrap{border:1px solid var(--color-line-normal-alternative);border-radius:var(--radius-8);overflow:hidden}
+  .thr-tree{width:100%;border-collapse:collapse;table-layout:fixed}
+  .thr-tree thead tr{background:var(--color-background-normal-alternative);color:var(--color-label-neutral)}
+  .thr-tree th{padding:var(--space-2) var(--space-1);font-weight:600;text-align:center}
+  .thr-tree th .u{font-weight:400;color:var(--color-label-assistive)}
+  .thr-tree td{padding:var(--space-1);border-top:1px solid var(--color-line-normal-alternative);text-align:center}
+  .thr-tree .nm{padding:var(--space-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;color:var(--color-label-normal)}
+  .thr-chev{display:inline-flex;width:16px;justify-content:center;color:var(--color-label-assistive);cursor:pointer;user-select:none}
+  .thr-chev.leaf{cursor:default;color:transparent}
+  /* 트리 입력 셀: default / focus(사용자가 눌러 수정) 두 상태만. (상속·커스텀 색 구분 제거) */
+  .thr-cell{width:56px;height:28px;border-radius:var(--radius-6);text-align:center;outline:none;font-variant-numeric:tabular-nums;font:inherit;
+            border:1px solid var(--color-line-normal-normal);background:var(--color-background-elevated-normal);color:var(--color-label-normal)}
+  .thr-cell:focus{border-color:var(--color-accent-blue)}
+  .thr-cell.invalid{border-color:var(--color-status-negative);background:var(--color-status-negative-subtle);color:var(--color-status-negative)}
+  .thr-reset{color:var(--color-label-assistive);text-decoration:underline;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:2px}
+  .thr-reset:hover{color:var(--color-accent-blue)}
+  .thr-reset svg{width:11px;height:11px}
+
+  /* ===== 반응형 ===== */
+  @media (max-width:1023.98px){ .topbar .right{width:0} }
+  @media (max-width:767.98px){
+    .catpanel{display:none}
+    .topbar .center{margin-left:auto;margin-right:0}
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ===== GNB (공통 셸 · 수요예측 active) ===== -->
+  <nav class="gnb gnb--fold app-shell__nav">
+    <div class="gnb-main">
+      <div class="gnb-header">
+        <img class="gnb-logo gnb-logo--full" src="../../../packages/bi/deepflow-logo-full.svg" alt="deepflow">
+        <img class="gnb-logo gnb-logo--icon" src="../../../packages/bi/deepflow-logo-icononly.svg" alt="deepflow">
+        <button class="gnb-collapse" title="접기/펼치기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3V21M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3Z"/></svg></button>
+      </div>
+      <div class="gnb-menu">
+        <a class="gnb-item" title="대시보드"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H4C3.44772 3 3 3.44772 3 4V11C3 11.5523 3.44772 12 4 12H9C9.55228 12 10 11.5523 10 11V4C10 3.44772 9.55228 3 9 3Z"/><path d="M20 3H15C14.4477 3 14 3.44772 14 4V7C14 7.55228 14.4477 8 15 8H20C20.5523 8 21 7.55228 21 7V4C21 3.44772 20.5523 3 20 3Z"/><path d="M20 12H15C14.4477 12 14 12.4477 14 13V20C14 20.5523 14.4477 21 15 21H20C20.5523 21 21 20.5523 21 20V13C21 12.4477 20.5523 12 20 12Z"/><path d="M9 16H4C3.44772 16 3 16.4477 3 17V20C3 20.5523 3.44772 21 4 21H9C9.55228 21 10 20.5523 10 20V17C10 16.4477 9.55228 16 9 16Z"/></svg></span><span class="txt">대시보드</span></a>
+        <div class="gnb-div"></div>
+        <div class="gnb-group">
+          <a class="gnb-item is-active" title="수요예측"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3V19C3 19.5304 3.21071 20.0391 3.58579 20.4142C3.96086 20.7893 4.46957 21 5 21H21M19 9L14 14L10 10L7 13"/></svg></span><span class="txt">수요예측</span></a>
+          <a class="gnb-item" title="S&amp;OP"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3V20C12 20.2652 11.8946 20.5196 11.7071 20.7071C11.5196 20.8946 11.2652 21 11 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V5C3 4.46957 3.21071 3.96086 3.58579 3.58579C3.96086 3.21071 4.46957 3 5 3H19C19.5304 3 20.0391 3.21071 20.4142 3.58579C20.7893 3.96086 21 4.46957 21 5V11C21 11.2652 20.8946 11.5196 20.7071 11.7071C20.5196 11.8946 20.2652 12 20 12H3M16 19L18 21L22 17"/></svg></span><span class="txt">S&amp;OP</span></a>
+          <a class="gnb-item" title="재고관리"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12M12 12L3.29004 7M12 12L20.71 7M7.5 4.27002L16.5 9.42002M11 21.7299C11.304 21.9054 11.6489 21.9979 12 21.9979C12.3511 21.9979 12.696 21.9054 13 21.7299L20 17.7299C20.3037 17.5545 20.556 17.3024 20.7315 16.9987C20.9071 16.6951 20.9996 16.3506 21 15.9999V7.9999C20.9996 7.64918 20.9071 7.30471 20.7315 7.00106C20.556 6.69742 20.3037 6.44526 20 6.2699L13 2.2699C12.696 2.09437 12.3511 2.00195 12 2.00195C11.6489 2.00195 11.304 2.09437 11 2.2699L4 6.2699C3.69626 6.44526 3.44398 6.69742 3.26846 7.00106C3.09294 7.30471 3.00036 7.64918 3 7.9999V15.9999C3.00036 16.3506 3.09294 16.6951 3.26846 16.9987C3.44398 17.3024 3.69626 17.5545 4 17.7299L11 21.7299Z"/></svg></span><span class="txt">재고관리</span></a>
+          <a class="gnb-item" title="생산성 효과"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6C5.46957 2 4.96086 2.21072 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8M14 2C14.3166 1.99949 14.6301 2.06161 14.9225 2.18277C15.215 2.30394 15.4806 2.48176 15.704 2.706L19.292 6.294C19.5168 6.51751 19.6952 6.78335 19.8167 7.07616C19.9382 7.36898 20.0005 7.68297 20 8M14 2V7C14 7.26522 14.1054 7.51957 14.2929 7.70711C14.4804 7.89464 14.7348 8 15 8L20 8M8 18V17M12 18V12M16 18V15"/></svg></span><span class="txt">생산성 효과</span></a>
+          <a class="gnb-item" title="비즈니스인텔리전스"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V21M16 14V21M20 10V21M22 3L13.354 11.646C13.3076 11.6926 13.2524 11.7295 13.1916 11.7547C13.1309 11.7799 13.0658 11.7929 13 11.7929C12.9342 11.7929 12.8691 11.7799 12.8084 11.7547C12.7476 11.7295 12.6924 11.6926 12.646 11.646L9.354 8.354C9.26024 8.26026 9.13308 8.20761 9.0005 8.20761C8.86792 8.20761 8.74076 8.26026 8.647 8.354L2 15M4 18V21M8 14V21"/></svg></span><span class="txt">비즈니스인텔리전스</span></a>
+        </div>
+        <div class="gnb-div"></div>
+        <div class="gnb-group">
+          <a class="gnb-item" title="원자재 가격 예측"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 13L5.619 21.38C5.42202 21.5771 5.18815 21.7334 4.93076 21.8401C4.67336 21.9467 4.39748 22.0017 4.11885 22.0017C3.55615 22.0018 3.01646 21.7783 2.6185 21.3805C2.22054 20.9827 1.99692 20.4431 1.99683 19.8804C1.99673 19.3177 2.22018 18.778 2.618 18.38L11.002 9.99902M16 16L22 10M21.5 10.5L13.5 2.5M8 8L14 2M8.5 7.5L16.5 15.5"/></svg></span><span class="txt">원자재 가격 예측</span></a>
+          <a class="gnb-item" title="마켓인텔리전스"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.98999 3.3398C8.89743 2.23703 11.1157 1.79508 13.3001 2.0826C15.4845 2.37012 17.5129 3.37102 19.07 4.9298L13.4099 10.5902M4 6H4.01M2.29011 9.6201C1.9152 11.1472 1.90569 12.7411 2.26233 14.2725C2.61898 15.804 3.33174 17.2297 4.34274 18.434C5.35374 19.6383 6.63449 20.5872 8.08101 21.2037C9.52752 21.8202 11.099 22.0869 12.6679 21.9822C14.2369 21.8774 15.759 21.4041 17.1107 20.6008C18.4624 19.7975 19.6056 18.6867 20.4475 17.3587C21.2894 16.0306 21.8063 14.5228 21.9562 12.9575C22.1061 11.3923 21.8847 9.81376 21.3101 8.3501M16.24 7.75992C15.6646 7.18108 14.977 6.72575 14.2195 6.42179C13.462 6.11783 12.6504 5.97163 11.8344 5.99213C11.0184 6.01263 10.2152 6.1994 9.47391 6.54103C8.7326 6.88265 8.0688 7.37193 7.5231 7.97894C6.97741 8.58594 6.56131 9.29791 6.30025 10.0713C6.0392 10.8446 5.93868 11.6631 6.00486 12.4767C6.07103 13.2902 6.30251 14.0817 6.68512 14.8027C7.06772 15.5237 7.59342 16.1591 8.23004 16.6699M12 18H12.01M17.99 11.6602C18.0444 12.6115 17.8714 13.5622 17.4854 14.4334C17.0993 15.3046 16.5113 16.0714 15.77 16.6702M14 12C14 13.1046 13.1046 14 12 14C10.8954 14 10 13.1046 10 12C10 10.8954 10.8954 10 12 10C13.1046 10 14 10.8954 14 12Z"/></svg></span><span class="txt">마켓인텔리전스</span></a>
+          <a class="gnb-item" title="분석툴"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12V12.01M10.8271 16.3791C9.77924 16.9086 8.60053 17.1235 7.43323 16.9979C6.26593 16.8723 5.15993 16.4115 4.24873 15.6712C3.33753 14.9309 2.66009 13.9426 2.29816 12.8258C1.93623 11.7089 1.9053 10.5111 2.20909 9.37709L7.62109 10.8271C7.09157 9.77924 6.87664 8.60053 7.00225 7.43323C7.12787 6.26593 7.58865 5.15993 8.32898 4.24873C9.06932 3.33753 10.0576 2.66009 11.1744 2.29816C12.2913 1.93623 13.489 1.9053 14.6231 2.20909L13.1731 7.62109C14.2209 7.09157 15.3996 6.87664 16.5669 7.00225C17.7343 7.12787 18.8402 7.58865 19.7514 8.32898C20.6626 9.06932 21.3401 10.0576 21.702 11.1744C22.0639 12.2913 22.0949 13.489 21.7911 14.6231L16.3791 13.1731C16.9086 14.2209 17.1235 15.3996 16.9979 16.5669C16.8723 17.7343 16.4115 18.8402 15.6712 19.7514C14.9309 20.6626 13.9426 21.3401 12.8258 21.702C11.7089 22.0639 10.5111 22.0949 9.37709 21.7911L10.8271 16.3791Z"/></svg></span><span class="txt">분석툴</span></a>
+        </div>
+      </div>
+    </div>
+    <div class="gnb-bottom">
+      <a class="gnb-sub" title="딥플로우 가이드" href="https://impactiveai-a49db5ff.mintlify.app/ko" target="_blank" rel="noopener"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.09009 9.00008C9.32519 8.33175 9.78924 7.76819 10.4 7.40921C11.0108 7.05024 11.729 6.91902 12.4273 7.03879C13.1255 7.15857 13.7589 7.52161 14.2152 8.06361C14.6714 8.60561 14.9211 9.2916 14.9201 10.0001C14.9201 12.0001 11.9201 13.0001 11.9201 13.0001M12 17H12.01M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"/></svg></span><span class="txt">딥플로우 가이드</span></a>
+      <a class="gnb-sub" title="환경 설정" onclick="openSetting()" style="cursor:pointer"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.67106 4.13615C9.72616 3.55649 9.99539 3.0182 10.4262 2.62643C10.8569 2.23467 11.4183 2.01758 12.0006 2.01758C12.5828 2.01758 13.1442 2.23467 13.575 2.62643C14.0057 3.0182 14.275 3.55649 14.3301 4.13615C14.3632 4.51061 14.486 4.87157 14.6882 5.18849C14.8904 5.50541 15.1659 5.76896 15.4915 5.95683C15.8171 6.1447 16.1832 6.25135 16.5588 6.26777C16.9343 6.28419 17.3083 6.20989 17.6491 6.05115C18.1782 5.81093 18.7777 5.77617 19.3311 5.95364C19.8844 6.1311 20.3519 6.5081 20.6426 7.01126C20.9333 7.51441 21.0263 8.10772 20.9037 8.67572C20.7811 9.24372 20.4515 9.74577 19.9791 10.0842C19.6714 10.3 19.4203 10.5868 19.247 10.9202C19.0736 11.2536 18.9831 11.6239 18.9831 11.9997C18.9831 12.3754 19.0736 12.7457 19.247 13.0791C19.4203 13.4125 19.6714 13.6993 19.9791 13.9152C20.4515 14.2535 20.7811 14.7556 20.9037 15.3236C21.0263 15.8916 20.9333 16.4849 20.6426 16.988C20.3519 17.4912 19.8844 17.8682 19.3311 18.0457C18.7777 18.2231 18.1782 18.1884 17.6491 17.9482C17.3083 17.7894 16.9343 17.7151 16.5588 17.7315C16.1832 17.7479 15.8171 17.8546 15.4915 18.0425C15.1659 18.2303 14.8904 18.4939 14.6882 18.8108C14.486 19.1277 14.3632 19.4887 14.3301 19.8632C14.275 20.4428 14.0057 20.9811 13.575 21.3729C13.1442 21.7646 12.5828 21.9817 12.0006 21.9817C11.4183 21.9817 10.8569 21.7646 10.4262 21.3729C9.99539 20.9811 9.72616 20.4428 9.67106 19.8632C9.638 19.4886 9.51516 19.1275 9.31293 18.8104C9.11069 18.4934 8.83503 18.2298 8.50929 18.0419C8.18355 17.854 7.81733 17.7474 7.44164 17.7311C7.06595 17.7147 6.69186 17.7892 6.35106 17.9482C5.82195 18.1884 5.22239 18.2231 4.66906 18.0457C4.11573 17.8682 3.64823 17.4912 3.35754 16.988C3.06685 16.4849 2.97377 15.8916 3.09642 15.3236C3.21907 14.7556 3.54866 14.2535 4.02106 13.9152C4.32868 13.6993 4.57979 13.4125 4.75315 13.0791C4.92651 12.7457 5.01701 12.3754 5.01701 11.9997C5.01701 11.6239 4.92651 11.2536 4.75315 10.9202C4.57979 10.5868 4.32868 10.3 4.02106 10.0842C3.54932 9.7456 3.22031 9.24375 3.09796 8.67613C2.97561 8.10852 3.06867 7.51569 3.35904 7.01286C3.64942 6.51004 4.11637 6.13313 4.66915 5.95539C5.22193 5.77766 5.82104 5.81179 6.35006 6.05115C6.69082 6.20989 7.0648 6.28419 7.44036 6.26777C7.81592 6.25135 8.18199 6.1447 8.5076 5.95683C8.8332 5.76896 9.10875 5.50541 9.31093 5.18849C9.5131 4.87157 9.63594 4.51061 9.66906 4.13615M15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12C9 10.3431 10.3431 9 12 9C13.6569 9 15 10.3431 15 12Z"/></svg></span><span class="txt">환경 설정</span></a>
+      <div class="gnb-div" style="width:100%;margin:4px 0"></div>
+      <div class="gnb-profile">
+        <div class="who"><div class="avatar">김</div><span class="name">김팩트</span></div>
+        <button class="gnb-logout" title="로그아웃"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 17L21 12M21 12L16 7M21 12H9M9 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V5C3 4.46957 3.21071 3.96086 3.58579 3.58579C3.96086 3.21071 4.46957 3 5 3H9"/></svg></button>
+      </div>
+    </div>
+
+    <!-- ===== Setting 패널 (DDS Side Navigation / Type=Setting · node 793:824) ===== -->
+    <div class="gnb-setting">
+      <div class="gnb-setting-main">
+        <button class="gnb-back" title="뒤로" onclick="closeSetting()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19L5 12L12 5"/></svg></button>
+        <div class="set-section">
+          <div class="set-label t-caption-1-regular">환경 설정</div>
+          <div class="set-row">
+            <span class="k">모드</span>
+            <div class="mode-switch" role="group" aria-label="테마 모드">
+              <button class="mode-seg is-active" data-set-theme="light" title="라이트" onclick="setTheme('light')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg></button>
+              <button class="mode-seg" data-set-theme="dark" title="다크" onclick="setTheme('dark')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span class="k">언어</span>
+            <button class="lang-sel t-label-2-regular" title="언어 선택">한국어 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9L12 15L18 9"/></svg></button>
+          </div>
+        </div>
+        <div class="set-section">
+          <div class="set-label t-caption-1-regular">관리</div>
+          <a class="gnb-item" style="cursor:pointer"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="txt">품목 관리</span></a>
+          <a class="gnb-item" style="cursor:pointer"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3M12 19H3M14 3V7M16 17V21M21 12H12M21 19H16M21 5H14M8 10V14M8 12H3"/></svg></span><span class="txt">예측 기준 설정</span></a>
+          <a class="gnb-item" style="cursor:pointer"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="txt">데이터셋 관리</span></a>
+        </div>
+      </div>
+      <div class="gnb-bottom">
+        <div class="gnb-div" style="width:100%;margin:4px 0"></div>
+        <div class="gnb-profile">
+          <div class="who"><div class="avatar">김</div><span class="name">김팩트</span></div>
+          <button class="gnb-logout" title="로그아웃"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 17L21 12M21 12L16 7M21 12H9M9 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V5C3 4.46957 3.21071 3.96086 3.58579 3.58579C3.96086 3.21071 4.46957 3 5 3H9"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="app-shell__main">
+
+    <!-- ① Top Bar -->
+    <div class="topbar">
+      <div class="title t-body-1-normal-regular"><span class="d1">수요예측</span> <span class="d0">리스트</span></div>
+      <div class="center">
+        <div class="seg t-label-1-normal" id="periodSeg">
+          <span class="seg-knob"></span>
+          <button class="on" data-period="month">월간</button><button data-period="week">주간</button>
+        </div>
+        <div class="ddsel" id="ddTarget" style="width:188px">
+          <button class="ddsel-btn t-body-2-normal-regular" onclick="toggleDD(event,'ddTarget')"><span id="ddTarget-val">2026-10</span><span class="ico chev">__CHEVD__</span></button>
+          <div class="ddmenu" id="ddTarget-menu"></div>
+        </div>
+        <div class="ddsel" id="ddPreset" style="width:132px">
+          <button class="ddsel-btn t-body-2-normal-regular" onclick="toggleDD(event,'ddPreset')"><span id="ddPreset-val">전체 SKU</span><span class="ico chev">__CHEVD__</span></button>
+          <div class="ddmenu" id="ddPreset-menu">
+            <button class="menu-item" data-v="" onclick="pickPreset('','전체 SKU')">전체 SKU</button>
+            <button class="menu-item" data-v="owned" onclick="pickPreset('owned','담당 SKU')">담당 SKU</button>
+            <button class="menu-item" data-v="fav" onclick="pickPreset('fav','즐겨찾기')">즐겨찾기</button>
+          </div>
+        </div>
+      </div>
+      <div class="right">
+        <button class="btn-basic t-label-1-normal" onclick="openThrModal()"><span class="ico">__IC_SLIDERS__</span>기준 설정</button>
+      </div>
+    </div>
+
+    <!-- ===== 스크롤 영역: 요약(전체폭) + [카테고리 패널 | 테이블] ===== -->
+    <div class="scrollwrap">
+
+    <!-- ② Summary View (매트릭스) -->
+    <div class="summary">
+      <div class="card card--total">
+        <div class="clabel t-label-2-medium">전체 SKU 요약</div>
+        <div class="cnum t-heading-2-bold" id="kpi-all">23,564</div>
+        <div class="csub t-caption-1-regular" id="sub-total">정상 99.8% · 주의 0.2%</div>
+      </div>
+      <span class="cdiv"></span>
+      <div class="card card--sop sop-box" id="sop-box" title="S&amp;OP 마감">
+        <button class="sop-corner sop-gear" title="마감일 설정" id="sop-gear" onclick="event.stopPropagation();openSopModal(this)"><span class="ico">__IC_GEAR__</span></button>
+        <div class="col">
+          <div class="clabel t-label-2-medium" id="sop-label">S&amp;OP 마감</div>
+          <div class="cnum t-title-3-medium" id="sop-dday">D-3</div>
+          <div class="csub t-caption-1-regular" id="sop-date">2026-04-30 (목)</div>
+        </div>
+        <button class="sop-corner sop-nav" title="S&amp;OP로 이동" onclick="event.stopPropagation();alert('S&amp;OP 모듈로 이동 (목업)')"><span class="ico">__IC_SOPNAV__</span></button>
+      </div>
+
+      <span class="cdiv"></span>
+      <div class="card" id="card-over">
+        <div class="clabel t-label-2-medium"><span class="ico ic-over">__IC_OVER__</span>재고 과잉 예상</div>
+        <div class="cnum t-heading-2-medium" id="kpi-over">11</div>
+        <div class="csub t-caption-1-regular" id="sub-over">커버리지 60일 이상</div>
+      </div>
+      <span class="cdiv"></span>
+      <div class="card" id="card-short">
+        <div class="clabel t-label-2-medium"><span class="ico ic-low">__IC_LOW__</span>재고 부족 예상</div>
+        <div class="cnum t-heading-2-medium" id="kpi-short">11</div>
+        <div class="csub t-caption-1-regular" id="sub-short">커버리지 30일 이하</div>
+      </div>
+      <span class="cdiv"></span>
+      <div class="card" id="card-stockout">
+        <div class="clabel t-label-2-medium"><span class="ico ic-out">__IC_OUT__</span>결품 감지</div>
+        <div class="cnum t-heading-2-medium" id="kpi-stockout">11</div>
+        <div class="csub t-caption-1-regular" id="sub-stockout">커버리지 0일 이상</div>
+      </div>
+      <span class="cdiv"></span>
+      <div class="card" id="card-yoy">
+        <div class="clabel t-label-2-medium"><span class="ico ic-flux">__IC_FLUX__</span>수요 변동 감지</div>
+        <div class="cnum t-heading-2-medium" id="kpi-yoy">11</div>
+        <div class="csub t-caption-1-regular" id="sub-yoy">YoY·MoM ±20% 초과</div>
+      </div>
+      <span class="cdiv"></span>
+      <div class="card" id="card-bias">
+        <div class="clabel t-label-2-medium"><span class="ico ic-bias">__IC_BIAS__</span>예측 편향 감지</div>
+        <div class="cnum t-heading-2-medium" id="kpi-bias">11</div>
+        <div class="csub t-caption-1-regular" id="sub-bias">최근 3개월 ±20% 초과</div>
+      </div>
+    </div>
+
+    <!-- ===== [카테고리 패널 | 테이블] : 높이 일치 ===== -->
+    <div class="mainrow">
+      <aside class="catpanel" id="catpanel"></aside>
+    <section class="tablepanel">
+      <!-- 라벨 바: 분류 브레드크럼 + 평균 지표 + 검색 -->
+      <div class="dtlbar">
+        <div class="dt-left">
+          <button class="dt-ticon" id="catOpenBtn" title="카테고리 패널 열기" onclick="setCatView('open')" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/></svg></button>
+          <div class="crumb t-body-2-normal-regular" id="crumb">전체</div>
+          <span class="vdiv"></span>
+          <div class="dt-avg t-body-2-normal-regular"><span class="k">평균 정확도</span><b id="avgAcc">–</b></div>
+          <div class="dt-avg t-body-2-normal-regular"><span class="k">평균 적중률</span><b id="avgHit">–</b></div>
+          <span id="sortLabel" style="display:none"></span>
+        </div>
+        <div class="search dt-search t-body-2-normal-regular">
+          <span class="ico">__IC_SEARCH__</span>
+          <input id="skuSearch" placeholder="SKU 명, ID" oninput="renderTable()">
+        </div>
+      </div>
+
+      <!-- 필터 바: 상태 칩 + 숨김 -->
+      <div class="dtfbar">
+        <div class="dtf-left">
+          <div class="chips t-label-1-normal-regular" id="statusChips">
+            <button class="fchip" data-filter="over"><span class="ico ic-over">__IC_OVER__</span><span class="lbl">과잉</span><b data-cnt="over">0</b></button>
+            <button class="fchip" data-filter="short"><span class="ico ic-low">__IC_LOW__</span><span class="lbl">부족</span><b data-cnt="short">0</b></button>
+            <button class="fchip" data-filter="stockout"><span class="ico ic-out">__IC_OUT__</span><span class="lbl">결품</span><b data-cnt="stockout">0</b></button>
+            <button class="fchip" data-filter="yoy"><span class="ico ic-flux">__IC_FLUX__</span><span class="lbl">변동</span><b data-cnt="yoy">0</b></button>
+            <button class="fchip" data-filter="bias"><span class="ico ic-bias">__IC_BIAS__</span><span class="lbl">편향</span><b data-cnt="bias">0</b></button>
+          </div>
+          <span class="vdiv"></span>
+          <span class="dt-hidewrap">
+            <span class="dt-hide t-label-1-normal-regular" id="hideLabel">0개 열 숨김</span>
+            <button class="dt-restore t-label-2-regular" id="restoreBtn" onclick="restoreCols()" style="display:none">전체 표시</button>
+          </span>
+        </div>
+      </div>
+
+      <!-- 일괄 선택 바: 데이터테이블 상단(필터 바 아래)에 노출 -->
+      <div class="bulkbar t-label-1-normal-regular" id="bulkbar">
+        <span class="bcnt" id="bulkCount">선택 0건</span>
+        <span class="bdiv"></span>
+        <button class="bbtn bbtn--solid" onclick="alert('선택 SKU를 리드타임 기준으로 S&OP에 저장합니다 (사양 협의 중)')"><span class="ico" style="width:16px;height:16px">__IC_LIST__</span>리드타임 기준으로 S&amp;OP에 데이터 저장</button>
+        <button class="bbtn bbtn--line" onclick="bulkExport()" style="margin-left:auto"><span class="ico" style="width:16px;height:16px">__IC_DL__</span>CSV 내보내기</button>
+      </div>
+
+        <div class="tablescroll">
+          <div class="ttable" id="tableMount"></div>
+        </div>
+    </section>
+    </div><!-- /mainrow -->
+    </div><!-- /scrollwrap -->
+  </main>
+</div>
+
+<!-- ══════════ 임계값 설정 모달 ══════════ -->
+<div class="thrback" id="thrBack" onclick="if(event.target===this)closeThrModal()">
+  <div class="thrmodal" role="dialog" aria-modal="true">
+    <div class="thr-h">
+      <div>
+        <div class="ttl t-headline-1-medium">기준 설정</div>
+        <div class="sub t-body-2-normal-regular">리스트 전체 SKU에 적용되는 기본 임계값입니다. 개별 SKU는 상세 화면에서 별도 임계값을 지정할 수 있습니다.</div>
+      </div>
+    </div>
+    <div class="thr-b t-body-2-normal-regular">
+      <!-- ① 재고 상태 -->
+      <div class="thr-sec">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
+        <span class="st t-body-2-normal-medium">재고 상태</span>
+        <span class="sd t-caption-1-regular">재고 커버리지(일수) 기준</span>
+        <button class="thr-secreset t-caption-1-medium" onclick="resetStockSection()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>초기화</button>
+      </div>
+      <div class="thr-gbox">
+        <div class="thr-fields">
+          <label>과잉 <input class="thr-num" id="g-stock-over" type="number" value="60" onchange="onGlobalStockChange()"> <span class="thr-unit">일 이상</span></label>
+          <label>부족 <input class="thr-num" id="g-stock-short" type="number" value="30" onchange="onGlobalStockChange()"> <span class="thr-unit">일 이하</span></label>
+          <label>결품 <input class="thr-num" id="g-stock-out" type="number" value="0" onchange="onGlobalStockChange()"> <span class="thr-unit">일 이하</span></label>
+        </div>
+        <div class="thr-warn t-caption-1-regular" id="thr-stock-warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>기준 일수는 결품 &lt; 부족 &lt; 과잉 순서를 지켜야 합니다.</div>
+      </div>
+      <p class="thr-help t-caption-1-regular">따로 지정하지 않은 카테고리는 기본값으로 설정됩니다.</p>
+      <div class="thr-cathead">
+        <button class="ct t-label-1-normal" id="thr-cat-toggle" aria-expanded="false" onclick="toggleCatTree()"><span class="cv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span>카테고리별</button>
+        <button class="thr-bulk t-caption-1-medium" onclick="applyGlobalStockToAll()">기본값 일괄 적용</button>
+      </div>
+      <div class="thr-treewrap" id="thr-treewrap" style="display:none">
+        <table class="thr-tree t-caption-1-regular">
+          <thead><tr>
+            <th style="text-align:left;width:200px">카테고리</th>
+            <th>과잉</th>
+            <th>부족</th>
+            <th>결품</th>
+          </tr></thead>
+          <tbody id="thr-stock-tree"></tbody>
+        </table>
+      </div>
+      <div class="thr-div"></div>
+      <!-- ② 수요 트렌드 변동 -->
+      <div class="thr-sec">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>
+        <span class="st t-body-2-normal-medium">수요 트렌드 변동</span>
+        <span class="sd t-caption-1-regular">변동 폭 기준</span>
+        <button class="thr-secreset t-caption-1-medium" onclick="resetDemandSection()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>초기화</button>
+      </div>
+      <div class="thr-gbox">
+        <div class="thr-fields">
+          <label>전년 동월 대비(YoY) <span class="thr-unit">±</span><input class="thr-num" id="g-yoy" type="number" value="20"> <span class="thr-unit">%</span></label>
+          <label>전월 대비(MoM) <span class="thr-unit">±</span><input class="thr-num" id="g-mom" type="number" value="20"> <span class="thr-unit">%</span></label>
+        </div>
+      </div>
+      <div class="thr-div"></div>
+      <!-- ③ 예측 오차 편향 -->
+      <div class="thr-sec">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg></span>
+        <span class="st t-body-2-normal-medium">예측 오차 편향</span>
+        <span class="sd t-caption-1-regular">최근 3개월 평균 편향 기준</span>
+        <button class="thr-secreset t-caption-1-medium" onclick="resetBiasSection()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>초기화</button>
+      </div>
+      <div class="thr-gbox" style="margin-bottom:0">
+        <div class="thr-fields">
+          <label>과대예측 <span class="thr-unit">+</span><input class="thr-num" id="g-bias-over" type="number" value="20"> <span class="thr-unit">%</span></label>
+          <label>과소예측 <span class="thr-unit">−</span><input class="thr-num" id="g-bias-under" type="number" value="20"> <span class="thr-unit">%</span></label>
+        </div>
+      </div>
+    </div>
+    <div class="thr-f">
+      <button class="btn-gh t-label-1-normal" onclick="closeThrModal()">취소</button>
+      <button class="btn-pri t-label-1-normal" onclick="saveThresholds()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 적중률 기준 설정 모달 ===== -->
+<div class="mback mback--pop" id="hitBack" onclick="if(event.target===this)closeCfg('hit')">
+  <div class="mcard" role="dialog" aria-modal="true">
+    <div class="mcard-h">
+      <div class="ttl t-body-2-normal-medium">적중률 기준 설정</div>
+      <div class="sub t-caption-1-regular">적중률 = 직전 주기 예측값 ÷ 직전 주기 실제값. 정상 범위를 벗어나면 빨간색으로 표시합니다.</div>
+    </div>
+    <div class="mcard-b t-body-2-normal-regular">
+      <div class="m-fbox">
+        <span class="fl">정상 범위</span>
+        <input class="m-num" type="number" id="cfg-lo"> <span class="u">%</span>
+        <span class="tilde">~</span>
+        <input class="m-num" type="number" id="cfg-hi"> <span class="u">%</span>
+        <button class="m-reset" title="기본값(80~120%)" onclick="resetHitCfg()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+      </div>
+    </div>
+    <div class="mcard-f">
+      <button class="btn-gh t-label-1-normal" onclick="closeCfg('hit')">취소</button>
+      <button class="btn-pri t-label-1-normal" onclick="saveHitCfg()">적용</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== AI vs 3M평균 기준 설정 모달 ===== -->
+<div class="mback mback--pop" id="aivsBack" onclick="if(event.target===this)closeCfg('aivs')">
+  <div class="mcard" role="dialog" aria-modal="true">
+    <div class="mcard-h">
+      <div class="ttl t-body-2-normal-medium">AI vs 3M평균 기준 설정</div>
+      <div class="sub t-caption-1-regular">(AI 예측 M+0 − 이전 3개월 평균) ÷ 3개월 평균 × 100. 임계값을 초과하면 추세 이탈(빨간색)로 표시합니다.</div>
+    </div>
+    <div class="mcard-b t-body-2-normal-regular">
+      <div class="m-fbox">
+        <span class="fl">임계값</span>
+        <span class="u">±</span>
+        <input class="m-num" type="number" id="cfg-aivs"> <span class="u">%</span>
+        <button class="m-reset" title="기본값(±15%)" onclick="resetAiVsCfg()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+      </div>
+    </div>
+    <div class="mcard-f">
+      <button class="btn-gh t-label-1-normal" onclick="closeCfg('aivs')">취소</button>
+      <button class="btn-pri t-label-1-normal" onclick="saveAiVsCfg()">적용</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== S&OP 마감일 설정 모달 ===== -->
+<div class="mback mback--pop" id="sopBack" onclick="if(event.target===this)closeSopModal()">
+  <div class="mcard mcard--sop" role="dialog" aria-modal="true">
+    <div class="mcard-h">
+      <div class="ttl t-body-2-normal-medium">S&amp;OP 마감일 설정</div>
+    </div>
+    <div class="mcard-b t-body-2-normal-regular">
+      <div class="sop-seg t-label-1-normal">
+        <button id="sop-seg-rule" onclick="setSopMode('rule')">반복 일정</button>
+        <button id="sop-seg-direct" onclick="setSopMode('direct')">직접 입력</button>
+      </div>
+      <div id="sop-view-rule">
+        <div class="m-fl">규칙 설정</div>
+        <select id="sop-ruletype" class="fld" onchange="onSopRuleTypeChange()">
+          <option value="nth-weekday">매월 N주 요일</option>
+          <option value="day-of-month">매월 특정일</option>
+        </select>
+        <div id="sop-sub-nth" style="display:flex;gap:var(--space-2);align-items:flex-end;margin-top:var(--space-3)">
+          <div style="flex:1"><div class="m-fl">주</div>
+            <select id="sop-nth" class="fld" onchange="onSopDraftChange()">
+              <option value="1">첫째 주</option><option value="2">둘째 주</option><option value="3">셋째 주</option><option value="4">넷째 주</option><option value="last">마지막 주</option>
+            </select></div>
+          <div style="flex:1">
+            <select id="sop-weekday" class="fld" onchange="onSopDraftChange()">
+              <option value="1">월요일</option><option value="2">화요일</option><option value="3">수요일</option><option value="4">목요일</option><option value="5">금요일</option>
+            </select></div>
+        </div>
+        <div id="sop-sub-dom" style="display:none;align-items:center;gap:var(--space-1);margin-top:var(--space-3)">
+          매월 <input type="number" id="sop-dom" class="fld" style="width:72px" min="1" max="31" value="25" onchange="onSopDraftChange()"> 일
+        </div>
+      </div>
+      <div id="sop-view-direct" style="display:none">
+        <div class="m-fl">마감일</div>
+        <div class="cal" id="sop-cal"></div>
+      </div>
+      <div class="sop-prev"><span style="color:var(--color-label-neutral)">다음 마감일</span><span id="sop-preview-val" style="font-weight:600">—</span></div>
+      <div class="sop-note">*주말, 공휴일은 직전 영업일을 적용합니다</div>
+    </div>
+    <div class="mcard-f">
+      <button class="btn-gh t-label-1-normal" onclick="closeSopModal()">취소</button>
+      <button class="btn-pri t-label-1-normal" onclick="saveSop()">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const S = {
+  CHEVD:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9L12 15L18 9"/></svg>',
+  CHEVR:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18L15 12L9 6"/></svg>',
+  SEARCH:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.9999 21.0002L16.6599 16.6602M19 11C19 15.4183 15.4183 19 11 19C6.58172 19 3 15.4183 3 11C3 6.58172 6.58172 3 11 3C15.4183 3 19 6.58172 19 11Z"/></svg>',
+  INFO:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V12M12 8H12.01M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"/></svg>',
+  RESET:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12C3 13.78 3.52784 15.5201 4.51677 17.0001C5.50571 18.4802 6.91131 19.6337 8.55585 20.3149C10.2004 20.9961 12.01 21.1743 13.7558 20.8271C15.5016 20.4798 17.1053 19.6226 18.364 18.364C19.6226 17.1053 20.4798 15.5016 20.8271 13.7558C21.1743 12.01 20.9961 10.2004 20.3149 8.55585C19.6337 6.91131 18.4802 5.50571 17.0001 4.51677C15.5201 3.52784 13.78 3 12 3C9.48395 3.00947 7.06897 3.99122 5.26 5.74L3 8M3 8V3M3 8H8"/></svg>',
+  CHECK:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17L4 12"/></svg>',
+  GEAR:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.67106 4.13615C9.72616 3.55649 9.99539 3.0182 10.4262 2.62643C10.8569 2.23467 11.4183 2.01758 12.0006 2.01758C12.5828 2.01758 13.1442 2.23467 13.575 2.62643C14.0057 3.0182 14.275 3.55649 14.3301 4.13615C14.3632 4.51061 14.486 4.87157 14.6882 5.18849C14.8904 5.50541 15.1659 5.76896 15.4915 5.95683C15.8171 6.1447 16.1832 6.25135 16.5588 6.26777C16.9343 6.28419 17.3083 6.20989 17.6491 6.05115C18.1782 5.81093 18.7777 5.77617 19.3311 5.95364C19.8844 6.1311 20.3519 6.5081 20.6426 7.01126C20.9333 7.51441 21.0263 8.10772 20.9037 8.67572C20.7811 9.24372 20.4515 9.74577 19.9791 10.0842C19.6714 10.3 19.4203 10.5868 19.247 10.9202C19.0736 11.2536 18.9831 11.6239 18.9831 11.9997C18.9831 12.3754 19.0736 12.7457 19.247 13.0791C19.4203 13.4125 19.6714 13.6993 19.9791 13.9152C20.4515 14.2535 20.7811 14.7556 20.9037 15.3236C21.0263 15.8916 20.9333 16.4849 20.6426 16.988C20.3519 17.4912 19.8844 17.8682 19.3311 18.0457C18.7777 18.2231 18.1782 18.1884 17.6491 17.9482C17.3083 17.7894 16.9343 17.7151 16.5588 17.7315C16.1832 17.7479 15.8171 17.8546 15.4915 18.0425C15.1659 18.2303 14.8904 18.4939 14.6882 18.8108C14.486 19.1277 14.3632 19.4887 14.3301 19.8632C14.275 20.4428 14.0057 20.9811 13.575 21.3729C13.1442 21.7646 12.5828 21.9817 12.0006 21.9817C11.4183 21.9817 10.8569 21.7646 10.4262 21.3729C9.99539 20.9811 9.72616 20.4428 9.67106 19.8632C9.638 19.4886 9.51516 19.1275 9.31293 18.8104C9.11069 18.4934 8.83503 18.2298 8.50929 18.0419C8.18355 17.854 7.81733 17.7474 7.44164 17.7311C7.06595 17.7147 6.69186 17.7892 6.35106 17.9482C5.82195 18.1884 5.22239 18.2231 4.66906 18.0457C4.11573 17.8682 3.64823 17.4912 3.35754 16.988C3.06685 16.4849 2.97377 15.8916 3.09642 15.3236C3.21907 14.7556 3.54866 14.2535 4.02106 13.9152C4.32868 13.6993 4.57979 13.4125 4.75315 13.0791C4.92651 12.7457 5.01701 12.3754 5.01701 11.9997C5.01701 11.6239 4.92651 11.2536 4.75315 10.9202C4.57979 10.5868 4.32868 10.3 4.02106 10.0842C3.54932 9.7456 3.22031 9.24375 3.09796 8.67613C2.97561 8.10852 3.06867 7.51569 3.35904 7.01286C3.64942 6.51004 4.11637 6.13313 4.66915 5.95539C5.22193 5.77766 5.82104 5.81179 6.35006 6.05115C6.69082 6.20989 7.0648 6.28419 7.44036 6.26777C7.81592 6.25135 8.18199 6.1447 8.5076 5.95683C8.8332 5.76896 9.10875 5.50541 9.31093 5.18849C9.5131 4.87157 9.63594 4.51061 9.66906 4.13615M15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12C9 10.3431 10.3431 9 12 9C13.6569 9 15 10.3431 15 12Z"/></svg>',
+  SOPNAV:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7H17M17 7V17M17 7L7 17"/></svg>',
+  SLIDERS:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3M12 19H3M14 3V7M16 17V21M21 12H12M21 19H16M21 5H14M8 10V14M8 12H3"/></svg>',
+  MOVEDIAG:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 19H5M5 19V13M5 19L19 5M13 5H19M19 5V11"/></svg>',
+  ARRLEFT:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V5M13 6L7 12M7 12L13 18M7 12H21"/></svg>',
+  LIST:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6H21M8 12H21M8 18H21M3 6H3.01M3 12H3.01M3 18H3.01"/></svg>',
+  DL:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15M7 10L12 15M12 15L17 10M12 15V3"/></svg>',
+  EYE:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.07599C13.0624 4.7984 15.4186 5.29081 17.4419 6.47804C19.4652 7.66527 21.0442 9.48207 21.938 11.651C22.0214 11.8755 22.0214 12.1225 21.938 12.347C21.5705 13.238 21.0848 14.0755 20.494 14.837M14.084 14.158C13.5182 14.7045 12.7604 15.0069 11.9738 15C11.1872 14.9932 10.4348 14.6777 9.87856 14.1215C9.32233 13.5652 9.00683 12.8128 8.99999 12.0262C8.99316 11.2396 9.29554 10.4818 9.84201 9.91602M17.479 17.499C16.1525 18.2848 14.6725 18.776 13.1394 18.9394C11.6063 19.1028 10.056 18.9345 8.59365 18.4459C7.13133 17.9573 5.79121 17.1599 4.66423 16.1078C3.53725 15.0556 2.64977 13.7734 2.06202 12.348C1.97868 12.1235 1.97868 11.8765 2.06202 11.652C2.94865 9.50189 4.50869 7.69728 6.50802 6.50903M2 2L22 22"/></svg>',
+  GRIP:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="15" cy="18" r="1.4"/></svg>',
+  SORTNONE:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"><path d="M7 15L12 20L17 15M7 9L12 4L17 9"/></svg>',
+  UP:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15L12 9L6 15"/></svg>',
+  DOWN:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9L12 15L18 9"/></svg>',
+  STAR:on=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="'+(on?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.525 2.295C11.569 2.206 11.637 2.132 11.721 2.08C11.804 2.028 11.901 2 12 2C12.099 2 12.196 2.028 12.28 2.08C12.363 2.132 12.431 2.206 12.475 2.295L14.785 6.974C14.937 7.282 15.162 7.548 15.44 7.75C15.717 7.953 16.04 8.084 16.38 8.134L21.546 8.89C21.644 8.904 21.736 8.945 21.811 9.009C21.887 9.073 21.943 9.157 21.974 9.251C22.005 9.345 22.008 9.445 21.985 9.541C21.961 9.637 21.911 9.725 21.84 9.794L18.104 13.432C17.858 13.672 17.673 13.969 17.567 14.296C17.46 14.623 17.435 14.971 17.493 15.31L18.375 20.45C18.392 20.548 18.382 20.649 18.345 20.741C18.307 20.833 18.245 20.913 18.165 20.971C18.084 21.029 17.989 21.064 17.89 21.071C17.791 21.078 17.692 21.057 17.604 21.01L12.986 18.582C12.682 18.422 12.343 18.339 11.999 18.339C11.656 18.339 11.317 18.422 11.013 18.582L6.396 21.01C6.308 21.056 6.209 21.077 6.11 21.07C6.012 21.063 5.917 21.029 5.836 20.97C5.756 20.912 5.694 20.832 5.657 20.74C5.619 20.648 5.609 20.548 5.626 20.45L6.507 15.311C6.565 14.972 6.54 14.623 6.434 14.296C6.327 13.969 6.143 13.672 5.896 13.432L2.16 9.795C2.089 9.726 2.038 9.638 2.014 9.542C1.99 9.446 1.993 9.345 2.024 9.25C2.055 9.156 2.111 9.072 2.187 9.008C2.263 8.944 2.356 8.903 2.454 8.889L7.619 8.134C7.959 8.085 8.282 7.953 8.561 7.751C8.839 7.549 9.064 7.282 9.216 6.974L11.525 2.295Z"/></svg>',
+  ic(name){return ({
+    over:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>',
+    low:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12M12 12L3.29004 7M12 12L20.71 7M16.5 14.5L21.5 19.5M16.5 19.5L21.5 14.5M21 10.4999V7.9999C20.9996 7.64918 20.9071 7.30471 20.7315 7.00106C20.556 6.69742 20.3037 6.44526 20 6.2699L13 2.2699C12.696 2.09437 12.3511 2.00195 12 2.00195C11.6489 2.00195 11.304 2.09437 11 2.2699L4 6.2699C3.69626 6.44526 3.44398 6.69742 3.26846 7.00106C3.09294 7.30471 3.00036 7.64918 3 7.9999V15.9999C3.00053 16.3505 3.0932 16.6947 3.26871 16.9982C3.44422 17.3016 3.69641 17.5536 4 17.7289L11 21.7289C11.304 21.9046 11.6488 21.9972 11.9999 21.9974C12.3509 21.9975 12.6959 21.9053 13 21.7299L13.13 21.6559M7.5 4.27002L16.497 9.41802"/></svg>',
+    out:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+    flux:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3V19C3 19.5304 3.21071 20.0391 3.58579 20.4142C3.96086 20.7893 4.46957 21 5 21H21M7 16C7.5 14 8.5 9 11 9C13 9 13 12 15 12C17.5 12 19.5 7 20 5"/></svg>',
+    bias:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3V19M5 3L2 6M5 3L8 6M5 19H21M5 19L11 13M21 19L18 16M21 19L18 22"/></svg>',
+    caution:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>'
+  })[name];}
+};
+// 정적 아이콘 치환
+document.querySelectorAll('.app-shell, #catModal').forEach(()=>{});
+document.body.innerHTML = document.body.innerHTML
+  .replace(/__CHEVD__/g,S.CHEVD).replace(/__IC_SEARCH__/g,S.SEARCH).replace(/__IC_INFO__/g,S.INFO).replace(/__IC_RESET__/g,S.RESET)
+  .replace(/__IC_GEAR__/g,S.GEAR).replace(/__IC_SLIDERS__/g,S.SLIDERS).replace(/__IC_SOPNAV__/g,S.SOPNAV).replace(/__IC_LIST__/g,S.LIST).replace(/__IC_DL__/g,S.DL)
+  .replace(/__IC_OVER__/g,S.ic('over')).replace(/__IC_LOW__/g,S.ic('low')).replace(/__IC_OUT__/g,S.ic('out'))
+  .replace(/__IC_FLUX__/g,S.ic('flux')).replace(/__IC_BIAS__/g,S.ic('bias'));
+
+/* ===================================================================
+   데이터 모델 (forecast_list 기능정의 반영)
+=================================================================== */
+const CATEGORIES=[
+  {id:'frozen-fruit',label:'냉동과일',sub:[
+    {id:'berry',label:'베리류',items:[{id:'L1',label:'블루베리'},{id:'L2',label:'라즈베리'},{id:'L3',label:'딸기'}]},
+    {id:'tropical',label:'열대과일',items:[{id:'L4',label:'망고'},{id:'L5',label:'파인애플'}]},
+    {id:'temperate',label:'온대과일',items:[{id:'L6',label:'사과'},{id:'L7',label:'복숭아'}]},
+  ]},
+  {id:'dried-fruit',label:'건조과일',sub:[
+    {id:'standard',label:'표준 건조',items:[{id:'L8',label:'건포도'},{id:'L9',label:'크랜베리 건조'}]},
+    {id:'premium',label:'프리미엄',items:[{id:'L10',label:'반건시'},{id:'L11',label:'무화과 건조'}]},
+  ]},
+  {id:'frozen-veg',label:'냉동채소',sub:[
+    {id:'mix',label:'믹스 채소',items:[{id:'L12',label:'야채믹스'},{id:'L13',label:'볶음용 믹스'}]},
+    {id:'single',label:'단일 채소',items:[{id:'L14',label:'옥수수'},{id:'L15',label:'완두콩'},{id:'L16',label:'시금치'}]},
+  ]},
+  {id:'frozen-bakery',label:'냉동베이커리',sub:[
+    {id:'bread',label:'식빵·번',items:[{id:'L17',label:'식빵 도우'},{id:'L18',label:'햄버거 번'}]},
+    {id:'pastry',label:'페이스트리',items:[{id:'L19',label:'크루아상'},{id:'L20',label:'데니쉬'}]},
+  ]},
+  {id:'dairy',label:'유제품',sub:[
+    {id:'cheese',label:'치즈',items:[{id:'L21',label:'모짜렐라 슈레드'},{id:'L22',label:'체다 슬라이스'}]},
+    {id:'butter',label:'버터',items:[{id:'L23',label:'무염 버터'},{id:'L24',label:'가염 버터'}]},
+  ]},
+];
+// 카테고리 카운트는 SKU_DATA 단일 소스에서 계산한다(매트릭스·패널·테이블 연동 보장)
+function catCount(id){ if(id==null||id==='all')return SKU_DATA.length;
+  return SKU_DATA.filter(s=>s.cat1===id||s.cat2===id||s.cat3===id).length; }
+
+// statuses는 하드코딩하지 않는다 — coverage(재고 커버리지 일수)·yoyPct·momPct·biasPct와
+// 임계값(THRESHOLDS)으로 computeStatuses()가 동적 산출한다. (임계값 조절이 즉시 반영됨)
+const SKU_DATA=[
+  {cat1:'frozen-fruit',cat2:'berry',cat3:'L1',code:'BB-001',name:'블루베리 IQF 1kg',coverage:72,yoyPct:8,momPct:6,biasPct:6,accuracy:78,hit:114,leadtime:60,avg3m:178,avg6m:172,future:[185,190,180,192,198,200,204]},
+  {cat1:'frozen-fruit',cat2:'berry',cat3:'L1',code:'BB-002',name:'블루베리 IQF 5kg',coverage:45,yoyPct:10,momPct:8,biasPct:-24,accuracy:92,hit:97,leadtime:45,avg3m:66,avg6m:64,future:[68,71,73,75,78,80,82]},
+  {cat1:'frozen-fruit',cat2:'berry',cat3:'L2',code:'RB-001',name:'라즈베리 IQF 1kg',coverage:22,yoyPct:12,momPct:9,biasPct:22,accuracy:86,hit:94,leadtime:30,avg3m:71,avg6m:69,future:[72,70,75,78,80,82,85]},
+  {cat1:'frozen-fruit',cat2:'berry',cat3:'L3',code:'SB-001',name:'딸기 슬라이스 2kg',coverage:70,yoyPct:5,momPct:7,biasPct:7,accuracy:81,hit:122,leadtime:60,avg3m:114,avg6m:108,future:[118,125,130,132,138,142,145]},
+  {cat1:'frozen-fruit',cat2:'tropical',cat3:'L4',code:'MG-001',name:'망고 청크 1kg',coverage:0,yoyPct:25,momPct:22,biasPct:10,accuracy:54,hit:null,leadtime:90,avg3m:68,avg6m:72,future:null},
+  {cat1:'frozen-fruit',cat2:'tropical',cat3:'L4',code:'MG-002',name:'망고 다이스 5kg',coverage:18,yoyPct:6,momPct:8,biasPct:24,accuracy:89,hit:104,leadtime:45,avg3m:95,avg6m:91,future:[98,100,102,104,106,108,110]},
+  {cat1:'frozen-fruit',cat2:'tropical',cat3:'L5',code:'PA-001',name:'파인애플 청크 2kg',coverage:4,yoyPct:9,momPct:7,biasPct:8,accuracy:85,hit:91,leadtime:30,avg3m:93,avg6m:90,future:[95,98,100,102,105,108,110]},
+  {cat1:'frozen-fruit',cat2:'temperate',cat3:'L6',code:'AP-001',name:'사과 슬라이스 1kg',coverage:45,yoyPct:7,momPct:9,biasPct:-22,accuracy:91,hit:99,leadtime:30,avg3m:74,avg6m:72,future:[75,78,80,82,85,88,90]},
+  {cat1:'frozen-fruit',cat2:'temperate',cat3:'L7',code:'PC-001',name:'복숭아 슬라이스 1kg',coverage:66,yoyPct:11,momPct:10,biasPct:26,accuracy:79,hit:134,leadtime:60,avg3m:104,avg6m:98,future:[110,115,120,125,130,135,140]},
+  {cat1:'frozen-fruit',cat2:'temperate',cat3:'L7',code:'PC-002',name:'복숭아 청크 2kg',coverage:0,yoyPct:9,momPct:8,biasPct:9,accuracy:58,hit:null,leadtime:30,avg3m:71,avg6m:68,future:null},
+];
+// 더미 데이터 확장: 데이터 없는 소분류마다 SKU 2개씩 생성(화면 채우기)
+(function(){let n=2;const COV=[8,22,45,72,0,38,90];const LT=[30,45,60,90];const PFX={L8:'RS',L9:'CB',L10:'PS',L11:'FG',L12:'VM',L13:'SM',L14:'CN',L15:'GP',L16:'SP',L17:'BD',L18:'HB',L19:'CR',L20:'DN',L21:'MZ',L22:'CD',L23:'UB',L24:'SB'};
+  CATEGORIES.forEach(c1=>c1.sub.forEach(c2=>c2.items.forEach(it=>{
+    if(SKU_DATA.some(s=>s.cat3===it.id))return;
+    for(let k=0;k<2;k++){const acc=56+((n*7)%40),a3=60+((n*17)%170),cov=COV[n%COV.length];
+      SKU_DATA.push({cat1:c1.id,cat2:c2.id,cat3:it.id,code:(PFX[it.id]||'SK')+'-'+String(101+k),
+        name:it.label+' '+(k===0?'1kg':'5kg'),coverage:cov,yoyPct:(n*9)%36-12,momPct:(n*11)%30-9,biasPct:(n*13)%52-26,
+        accuracy:acc,hit:acc<60?null:80+((n*9)%48),leadtime:LT[n%4],avg3m:a3,avg6m:a3-((n*3)%14),
+        future:acc<60?null:Array.from({length:7},(_,i)=>Math.round(a3*(1+0.02*i)+(n%6)))});n++;}
+  })));
+})();
+// 미니차트 series + 주간 예측 생성
+SKU_DATA.forEach(s=>{
+  const bf=s.future||(()=>{const b=s.avg3m;return [b,Math.round(b*1.02),Math.round(b*1.04),Math.round(b*1.05),Math.round(b*1.06),Math.round(b*1.07),Math.round(b*1.08)];})();
+  const f0=bf[0];const past=[];
+  for(let i=7;i>=1;i--) past.push(Math.round(f0*(0.85+Math.random()*0.12)-i*2));
+  past.push(Math.round(f0*0.95));
+  s.series=past.concat(bf);
+  if(!s.future){s.future_w=null;return;}
+  const w=[],m0=bf[0],m1=bf[1],m2=bf[2];
+  for(let i=0;i<4;i++) w.push(Math.round((m0/4)*(0.95+i*0.035)));
+  for(let i=0;i<4;i++) w.push(Math.round((m1/4)*(0.95+i*0.035)));
+  w.push(Math.round((m2/4)*0.97));
+  s.future_w=w;
+});
+// 임계값으로 상태 동적 산출: 재고(과잉/부족/결품 배타) + 변동(yoy/mom) + 편향(bias)
+function computeStatuses(s){
+  const st=[];
+  const over=effStock(s.cat3,'over'), short=effStock(s.cat3,'short'), out=effStock(s.cat3,'stockout');
+  if(s.coverage<=out) st.push('stockout');
+  else if(s.coverage<=short) st.push('short');
+  else if(s.coverage>=over) st.push('over');
+  if(Math.abs(s.yoyPct)>THRESHOLDS.demand.yoy || Math.abs(s.momPct)>THRESHOLDS.demand.mom) st.push('yoy');
+  if(s.biasPct>THRESHOLDS.bias.over || s.biasPct< -THRESHOLDS.bias.under) st.push('bias');
+  return st;
+}
+function recomputeStatuses(){ SKU_DATA.forEach(s=>s.statuses=computeStatuses(s)); }
+// 상태 → 내 디자인시스템 tag 클래스/아이콘 매핑
+const STMAP={
+  over:{label:'과잉',cls:'tag--over',ic:'over',order:1},
+  short:{label:'부족',cls:'tag--low',ic:'low',order:2},
+  stockout:{label:'결품',cls:'tag--out',ic:'out',order:3},
+  yoy:{label:'변동',cls:'tag--flux',ic:'flux',order:4},
+  bias:{label:'편향',cls:'tag--bias',ic:'bias',order:5},
+};
+const FORECAST_COLS={
+  monthly:[{key:'m0',label:'M+0',sub:'4월'},{key:'m1',label:'M+1',sub:'5월'},{key:'m2',label:'M+2',sub:'6월'},{key:'m3',label:'M+3',sub:'7월'},{key:'m4',label:'M+4',sub:'8월'},{key:'m5',label:'M+5',sub:'9월'},{key:'m6',label:'M+6',sub:'10월'}],
+  weekly:[{key:'w0',label:'W+0',sub:'4월 4주'},{key:'w1',label:'W+1',sub:'5월 1주'},{key:'w2',label:'W+2',sub:'5월 2주'},{key:'w3',label:'W+3',sub:'5월 3주'},{key:'w4',label:'W+4',sub:'5월 4주'},{key:'w5',label:'W+5',sub:'6월 1주'},{key:'w6',label:'W+6',sub:'6월 2주'},{key:'w7',label:'W+7',sub:'6월 3주'},{key:'w8',label:'W+8',sub:'6월 4주'}],
+};
+function leadtimeToHighlight(lt,mode){
+  if(mode==='weekly'){ if(lt<=21)return 3; if(lt<=35)return 4; if(lt<=50)return 6; if(lt<=70)return 7; return 8; }
+  if(lt<=45)return 1; if(lt<=60)return 2; if(lt<=90)return 3; return 4;
+}
+function getFutureArr(s){return state.mode==='weekly'?s.future_w:s.future;}
+function aiVs3m(s){ if(!s.future||!s.future.length)return null; const m0=s.future[0]; const pct=(m0-s.avg3m)/s.avg3m*100; return {pct,exceed:Math.abs(pct)>=state.aiVsThreshold}; }
+function classifyHit(h){ if(h==null)return null; const{lo,hi}=state.hitCfg; return (h>=lo&&h<=hi)?'ok':'bad'; }
+
+/* ===== 상태 ===== */
+const state={mode:'monthly',catPath:[],catSel:'all',statusF:new Set(),preset:null,
+  selected:new Set(),sortKey:'code',sortDir:'asc',hitCfg:{lo:80,hi:120},aiVsThreshold:15,
+  hiddenCols:new Set(),colW:{},catView:'open'};   // catView: open | expanded | closed
+const FAV=new Set(['BB-001','MG-001','PA-001','PC-001','SB-001']);
+const OWNED=new Set(['BB-001','BB-002','RB-001','MG-002','AP-001']);
+
+/* ===== 카테고리 패널 (드릴다운, 기존 작동방식 유지) ===== */
+const CAT_ROOT={label:'전체',count:catCount('all'),children:CATEGORIES.map(c=>({
+  id:c.id,label:c.label,count:catCount(c.id),children:c.sub.map(m=>({
+    id:m.id,label:m.label,count:catCount(m.id),children:m.items.map(it=>({id:it.id,label:it.label,count:catCount(it.id)}))}))}))};
+function nodeAt(path){let n=CAT_ROOT;for(const i of path)n=n.children[i];return n;}
+function currentCatIds(){ // 현재 선택 → {cat1,cat2,cat3}
+  const ids=state.catPath.map((idx,lvl)=>{let n=CAT_ROOT;for(let k=0;k<=lvl;k++)n=n.children[state.catPath[k]];return n.id;});
+  if(state.catSel!=='all'){const node=nodeAt(state.catPath).children[state.catSel];ids.push(node.id);}
+  return {cat1:ids[0]||'all',cat2:ids[1]||'all',cat3:ids[2]||'all'};
+}
+function catPathLabel(){ // 선택 카테고리 경로 라벨 ("전체" 또는 "냉동과일 › 베리류 › …")
+  const {cat1,cat2,cat3}=currentCatIds();
+  if(cat1==='all')return '전체';
+  const c1=CATEGORIES.find(c=>c.id===cat1); if(!c1)return '전체';
+  const parts=[c1.label];
+  const c2=cat2!=='all'?c1.sub.find(s=>s.id===cat2):null; if(c2){parts.push(c2.label);
+    const c3=cat3!=='all'?c2.items.find(i=>i.id===cat3):null; if(c3)parts.push(c3.label);}
+  return parts.join(' › ');
+}
+const IC_GRID='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H4C3.4 3 3 3.4 3 4V9C3 9.6 3.4 10 4 10H9C9.6 10 10 9.6 10 9V4C10 3.4 9.6 3 9 3Z"/><path d="M20 3H15C14.4 3 14 3.4 14 4V9C14 9.6 14.4 10 15 10H20C20.6 10 21 9.6 21 9V4C21 3.4 20.6 3 20 3Z"/><path d="M20 14H15C14.4 14 14 14.4 14 15V20C14 20.6 14.4 21 15 21H20C20.6 21 21 20.6 21 20V15C21 14.4 20.6 14 20 14Z"/><path d="M9 14H4C3.4 14 3 14.4 3 15V20C3 20.6 3.4 21 4 21H9C9.6 21 10 20.6 10 20V15C10 14.4 9.6 14 9 14Z"/></svg>';
+const IC_X='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6L18 18"/></svg>';
+const IC_BACK='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19L5 12M5 12L12 5M5 12H19"/></svg>';
+const IC_EXPAND='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
+const IC_COLLAPSE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3M16 3v3a2 2 0 0 0 2 2h3M3 16h3a2 2 0 0 1 2 2v3M21 16h-3a2 2 0 0 0-2 2v3"/></svg>';
+// 분류 — 좌측 패널. open(1단 드릴다운) / expanded(멀티컬럼 대·중·소) / closed.
+let mSel={l1:0,l2:0};   // 확장 멀티컬럼 선택 위치
+function catColsHtml(){
+  const c1=CATEGORIES, c2=(mSel.l1!=null?c1[mSel.l1].sub:[]), c3=(mSel.l1!=null&&mSel.l2!=null?c2[mSel.l2].items:[]);
+  const col=(items,lvl,sel)=>`<div class="catcol">`+items.map((it,i)=>
+    `<div class="catcell${sel===i?' active':''}" data-lvl="${lvl}" data-i="${i}"><span class="catlabel">${it.label}</span><span class="r">${catCount(it.id)}${lvl<3?`<span class="chev ico">${S.CHEVR}</span>`:''}</span></div>`).join('')+`</div>`;
+  return `<div class="catcols">${col(c1,1,mSel.l1)}${col(c2,2,mSel.l2)}${col(c3,3,null)}</div>`;
+}
+function renderCat(){
+  const panel=document.getElementById('catpanel'); if(!panel)return;
+  if(state.catView==='closed'){panel.innerHTML='';return;}
+  const expanded=state.catView==='expanded';
+  const actions=expanded
+    ? `<button class="iconbtn" id="catCollapse" title="1단계로 축소">${S.ARRLEFT}</button><span class="cat-vdiv"></span><button class="iconbtn" id="catClose" title="패널 닫기">${IC_X}</button>`
+    : `<button class="iconbtn" id="catExpand" title="전체 펼치기">${S.MOVEDIAG}</button><span class="cat-vdiv"></span><button class="iconbtn" id="catClose" title="패널 닫기">${IC_X}</button>`;
+  let body,title,back='';
+  if(expanded){ title='카테고리 전체'; body=catColsHtml(); }
+  else{
+    const node=nodeAt(state.catPath);
+    title=state.catPath.length?node.label:'카테고리';
+    back=state.catPath.length?`<button class="iconbtn" id="catBack" title="상위로">${IC_BACK}</button>`:'';
+    let list=`<div class="catnode${state.catSel==='all'?' active':''}" data-sel="all"><span class="catlabel">전체</span><span class="r">${node.count}</span></div>`;
+    (node.children||[]).forEach((ch,i)=>{const has=ch.children&&ch.children.length;
+      list+=`<div class="catnode${state.catSel===i?' active':''}" data-sel="${i}" data-has="${has?1:0}"><span class="catlabel">${ch.label}</span>`+
+            `<span class="r">${ch.count}${has?`<span class="chev ico">${S.CHEVR}</span>`:''}</span></div>`;});
+    body=`<div class="catlist t-body-2-normal-regular">${list}</div>`;
+  }
+  panel.innerHTML=`<div class="cathead"><div class="lead">${back}<span class="t t-body-1-normal-medium">${title}</span></div><div class="cat-actions">${actions}</div></div>${body}`;
+  const cl=document.getElementById('catClose'); if(cl)cl.onclick=()=>setCatView('closed');
+  const ex=document.getElementById('catExpand'); if(ex)ex.onclick=()=>setCatView('expanded');
+  const co=document.getElementById('catCollapse'); if(co)co.onclick=()=>{state.catPath=[];state.catSel='all';setCatView('open');renderTable();};
+  const bk=document.getElementById('catBack'); if(bk)bk.onclick=()=>{state.catPath.pop();state.catSel='all';renderCat();renderTable();};
+  panel.querySelectorAll('.catnode[data-sel]').forEach(n=>n.onclick=()=>{
+    const sel=n.dataset.sel;
+    if(sel==='all'){state.catSel='all';}
+    else{const i=+sel; if(n.dataset.has==='1'){state.catPath.push(i);state.catSel='all';}else{state.catSel=i;}}
+    renderCat();renderTable();
+  });
+  panel.querySelectorAll('.catcell').forEach(n=>n.onclick=()=>{
+    const lvl=+n.dataset.lvl,i=+n.dataset.i;
+    if(lvl===1){mSel={l1:i,l2:0};state.catPath=[];state.catSel=i;}
+    else if(lvl===2){mSel.l2=i;state.catPath=[mSel.l1];state.catSel=i;}
+    else{state.catPath=[mSel.l1,mSel.l2];state.catSel=i;}
+    renderCat();renderTable();
+  });
+  if(typeof syncSticky==='function')syncSticky();
+}
+function setCatView(v){
+  state.catView=v;
+  const panel=document.getElementById('catpanel');
+  panel.classList.toggle('closed',v==='closed');
+  panel.classList.toggle('expanded',v==='expanded');
+  const ob=document.getElementById('catOpenBtn'); if(ob)ob.style.display=(v==='closed')?'':'none';
+  renderCat();
+}
+/* ===== 스파크라인 ===== */
+function sparkline(s,w=110,h=26){
+  const ser=s.series,mn=Math.min(...ser),mx=Math.max(...ser),rg=(mx-mn)||1,stepX=w/(ser.length-1),cut=7;
+  const past=ser.slice(0,cut+1).map((v,i)=>`${(i*stepX).toFixed(1)},${(h-(v-mn)/rg*h).toFixed(1)}`).join(' ');
+  const fut=ser.slice(cut).map((v,i)=>`${((i+cut)*stepX).toFixed(1)},${(h-(v-mn)/rg*h).toFixed(1)}`).join(' ');
+  const lp=ser[7],ff=ser[8],diff=ff-lp;
+  return `<span class="spark">
+    <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+      <polyline points="${past}" fill="none" style="stroke:var(--color-role-actual)" stroke-width="1.3" stroke-linejoin="round"/>
+      <polyline points="${fut}" fill="none" style="stroke:var(--color-role-forecast)" stroke-width="1.3" stroke-dasharray="3 2" stroke-linejoin="round"/>
+      <circle cx="${(7*stepX).toFixed(1)}" cy="${(h-(lp-mn)/rg*h).toFixed(1)}" r="2" style="fill:var(--color-role-actual)"/>
+    </svg>
+    <span class="tip t-caption-1-regular"><table><tr><td>최근 실적(03월)</td><td>${lp.toLocaleString()}</td></tr><tr><td>다음 예측(04월)</td><td>${ff.toLocaleString()}</td></tr><tr><td>변화</td><td>${diff>=0?'+':''}${diff} (${(diff/lp*100).toFixed(1)}%)</td></tr></table></span>
+  </span>`;
+}
+
+/* ===== 컬럼 정의 + 렌더 ===== */
+// 컬럼별 최소 너비(리사이즈 시 이 값 미만으로 줄일 수 없음)
+const COL_MIN={sku:200,status:100,accuracy:92,hit:92,chart:160,avg6m:100,avg3m:100,aivs:120,leadtime:100};
+const COL_W0={};   // 열별 기본 폭(리사이즈 전) — 늘어난 폭은 오른쪽 패딩으로 흡수해 콘텐츠를 기본 폭 중앙에 고정
+function colMinW(key){return COL_MIN[key]||((key[0]==='m'||key[0]==='w')?100:60);}
+function buildCols(){
+  // 정렬 가능: 정확도·적중률·리드타임·예측월 / 숨김 가능: 정확도·적중률·미니차트·6개월·3개월·vsAI
+  const fixed=[
+    {key:'chk',w:44},
+    {key:'star',w:40},
+    {key:'sku',flex:true,min:200,max:300,label:'SKU 코드/명',align:'left'},
+    {key:'status',w:100,label:'상태',gs:true},
+    {key:'accuracy',w:92,label:'정확도',sort:true,align:'right',hide:true,gs:true},
+    {key:'hit',w:92,label:'적중률',sort:true,align:'right',cfg:'hit',hide:true},
+    {key:'chart',w:160,label:'미니 차트',hide:true,gs:true},
+    {key:'avg6m',w:100,label:'6개월 평균',align:'right',hide:true,gs:true},
+    {key:'avg3m',w:100,label:'3개월 평균',align:'right',hide:true,pairl:true},
+    {key:'aivs',w:120,label:'vs AI (3M 대비)',align:'right',cfg:'aivs',hide:true},
+    {key:'leadtime',w:100,label:'리드타임',sort:true,gs:true},
+  ];
+  const fc=FORECAST_COLS[state.mode].map((c,i)=>({key:c.key,w:100,
+    label:state.mode==='weekly'?c.label:c.sub,sort:true,align:'right',fc:true,fi:i,gs:i===0,basecol:i===0}));
+  let cols=fixed.concat(fc).filter(c=>!state.hiddenCols.has(c.key));
+  cols.forEach(c=>{c.w0=c.w;COL_W0[c.key]=c.w;});                  // 기본 폭 보존
+  cols.forEach(c=>{if(state.colW[c.key])c.w=state.colW[c.key];});  // 사용자 리사이즈 폭
+  return cols;
+}
+function colStyle(col){
+  const left=col.align==='left';
+  const a=left?'justify-content:flex-start':'justify-content:center';   /* align:'left'(SKU 코드/명)만 왼쪽 정렬, 그 외 가운데 */
+  // 리사이즈로 기본 폭보다 넓어진 만큼은 오른쪽 패딩으로 흡수 → 콘텐츠는 기본 폭 중앙에 고정(왼쪽 고정·오른쪽만 확장)
+  const extra=(!left&&!col.flex&&col.w0&&col.w>col.w0)?(col.w-col.w0):0;
+  const pr=extra?`;padding-right:calc(var(--space-3) + ${extra}px)`:'';
+  if(col.flex)return `flex:1 1 ${col.min}px;min-width:${col.min}px;max-width:${col.max}px;${a}`;
+  return `width:${col.w}px;min-width:${col.w}px;max-width:${col.w}px;${a}${pr}`;
+}
+function headInner(col){
+  if(col.key==='chk')return `<span class="cbox" data-chkall><span class="ico">${S.CHECK}</span></span>`;
+  if(col.key==='star')return '';
+  const active=state.sortKey===col.key?state.sortDir:null;
+  let h=`<span class="th-label">${col.label||''}</span>`;
+  if(active)h+=`<span class="th-sortind">${active==='asc'?S.UP:S.DOWN}</span>`;   // 활성 정렬 표시(비호버)
+  let icons='';
+  if(col.sort)icons+=`<button class="th-ico th-sort${active?' on':''}" data-sort="${col.key}" data-tip="${active==='asc'?'내림차순 정렬':active==='desc'?'정렬 해제':'오름차순 정렬'}" data-tip-pos="bottom">${active==='asc'?S.UP:active==='desc'?S.DOWN:S.SORTNONE}</button>`;
+  if(col.hide)icons+=`<button class="th-ico th-hide" data-hide="${col.key}" data-tip="열 숨기기" data-tip-pos="bottom">${S.EYE}</button>`;
+  if(icons)h+=`<span class="th-icons">${icons}</span>`;
+  // 임계값(control) 버튼: 기본은 라벨 오른쪽에 항시 노출, 호버 시 순서·숨김 버튼 옆으로 합류
+  if(col.cfg)h+=`<button class="th-ico th-cfg" data-cfg="${col.cfg}" data-tip="${col.cfg==='hit'?'적중률 임계값 설정':'vs AI 편차 임계값 설정'}" data-tip-pos="bottom">${S.SLIDERS}</button>`;
+  if(col.key!=='chk'&&col.key!=='star')h+=`<span class="th-rz" data-rz="${col.key}" title="너비 조정"></span>`;
+  return h;
+}
+function statusChips(s){
+  if(!s.statuses.length)return '';   /* 특별한 상태 없으면 blank (정상 칩 미표시) */
+  const chips=[...s.statuses].sort((a,b)=>STMAP[a].order-STMAP[b].order)
+    .map(k=>`<span class="tag ${STMAP[k].cls} t-caption-1-medium"><span class="ico">${S.ic(STMAP[k].ic)}</span>${STMAP[k].label}</span>`).join('');
+  return `<div class="tags">${chips}</div>`;
+}
+function cellInner(col,s){
+  switch(col.key){
+    case 'chk':return `<span class="cbox${state.selected.has(s.code)?' on':''}" data-chk="${s.code}"><span class="ico">${S.CHECK}</span></span>`;
+    case 'star':return `<span class="star${FAV.has(s.code)?' on':''}" data-star="${s.code}">${S.STAR(FAV.has(s.code))}</span>`;
+    case 'sku':return `<span class="skuinfo"><span class="code t-body-2-normal-medium">${s.code}</span><span class="name t-label-2-regular">${s.name}</span></span>`;
+    case 'status':return statusChips(s);
+    case 'accuracy':return `<span class="num t-body-2-normal-medium" style="font-variant-numeric:tabular-nums">${s.accuracy}%</span>`;
+    case 'hit':{const c=classifyHit(s.hit);
+      if(c==null)return `<span class="hit hit--na t-body-2-normal-regular" title="정확도 60% 이하 — Rule 베이스 예측, 적중률 미산출">–</span>`;
+      return `<span class="hit ${c==='ok'?'hit--ok':'hit--bad'} t-body-2-normal-regular">${s.hit}%</span>`;}
+    case 'chart':return sparkline(s);
+    case 'leadtime':return `<span class="num-dim t-body-2-normal-regular" style="font-variant-numeric:tabular-nums">${s.leadtime}일</span>`;
+    case 'avg3m':return `<span class="num-dim t-body-2-normal-regular" style="font-variant-numeric:tabular-nums">${s.avg3m.toLocaleString()}</span>`;
+    case 'avg6m':return `<span class="num-dim t-body-2-normal-regular" style="font-variant-numeric:tabular-nums">${s.avg6m.toLocaleString()}</span>`;
+    case 'aivs':{const av=aiVs3m(s);
+      if(av==null)return `<span class="t-body-2-normal-regular" style="color:var(--color-label-assistive)">–</span>`;
+      const sign=av.pct>=0?'+':'−';const txt=`${sign}${Math.abs(av.pct).toFixed(1)}%`;
+      return `<span class="t-body-2-normal-medium" style="font-variant-numeric:tabular-nums;color:${av.exceed?'var(--color-signal-risk)':'var(--color-label-normal)'}">${txt}</span>`;}
+    default:{ // forecast: 기준월(첫 컬럼)=실측 진한색 / 리드타임 발주월=Accent 보더 / 그 외=AI 예측 파란색
+      const arr=getFutureArr(s);const idx=parseInt(col.key.slice(1));
+      if(!arr)return `<span class="t-body-2-normal-regular" style="color:var(--color-label-disable);font-variant-numeric:tabular-nums">–</span>`;
+      const v=arr[idx];
+      if(idx===leadtimeToHighlight(s.leadtime,state.mode))return `<span class="fc-hl t-body-2-normal-medium" title="리드타임(${s.leadtime}일) 기준 발주 권장 시점">${v.toLocaleString()}</span>`;
+      if(idx===0)return `<span class="num t-body-2-normal-medium" style="font-variant-numeric:tabular-nums">${v.toLocaleString()}</span>`;
+      return `<span class="t-body-2-normal-regular" style="color:var(--color-accent-blue);font-variant-numeric:tabular-nums">${v.toLocaleString()}</span>`;}
+  }
+}
+
+/* ===== 필터 / 정렬 ===== */
+function byCategory(s){const{cat1,cat2,cat3}=currentCatIds();
+  return (cat1==='all'||s.cat1===cat1)&&(cat2==='all'||s.cat2===cat2)&&(cat3==='all'||s.cat3===cat3);}
+function applySort(list){
+  const k=state.sortKey,d=state.sortDir==='asc'?1:-1;
+  return [...list].sort((a,b)=>{let av,bv;
+    if(k==='code'||k==='sku'){av=a.code;bv=b.code;}
+    else if(k==='accuracy'){av=a.accuracy;bv=b.accuracy;}
+    else if(k==='hit'){av=a.hit==null?-1:a.hit;bv=b.hit==null?-1:b.hit;}
+    else if(k==='leadtime'){av=a.leadtime;bv=b.leadtime;}
+    else if(k[0]==='m'){const i=+k.slice(1);av=a.future?a.future[i]:-1;bv=b.future?b.future[i]:-1;}
+    else if(k[0]==='w'){const i=+k.slice(1);av=a.future_w?a.future_w[i]:-1;bv=b.future_w?b.future_w[i]:-1;}
+    else return 0;
+    if(av<bv)return -1*d; if(av>bv)return 1*d; return 0;});
+}
+function getList(){
+  const base=SKU_DATA.filter(byCategory);
+  const q=(document.getElementById('skuSearch').value||'').trim().toLowerCase();
+  const list=base.filter(s=>{
+    if(state.statusF.size&&!s.statuses.some(st=>state.statusF.has(st)))return false;
+    if(state.preset==='fav'&&!FAV.has(s.code))return false;
+    if(state.preset==='owned'&&!OWNED.has(s.code))return false;
+    if(q&&!(s.code.toLowerCase().includes(q)||s.name.toLowerCase().includes(q)))return false;
+    return true;});
+  return {base,list:applySort(list)};
+}
+
+/* ===== 테이블 렌더 ===== */
+function renderTable(){
+  recomputeStatuses();              // 임계값 기반 상태 재산출(임계값/모드 변경 즉시 반영)
+  const{base,list}=getList();
+  const cols=buildCols();
+  const cls=col=>`tc col-${col.key}${col.basecol?' col-base':''}${col.pairl?' col-pairl':''}`;
+  let html='<div class="trow thead t-label-1-normal-regular">';
+  cols.forEach(col=>{const ctl=(col.sort||col.hide||col.cfg)?' th-has-ctl':'';html+=`<div class="${cls(col)}${ctl}" data-col="${col.key}" style="${colStyle(col)}">${headInner(col)}</div>`;});
+  html+='</div>';
+  if(!list.length){html+=`<div style="padding:40px;text-align:center;color:var(--color-label-assistive)" class="t-body-2-normal-regular">조건에 맞는 SKU가 없습니다.</div>`;}
+  list.forEach(s=>{
+    html+=`<div class="trow tbody${state.selected.has(s.code)?' is-selected':''}" data-code="${s.code}">`;
+    cols.forEach(col=>{html+=`<div class="${cls(col)}" data-col="${col.key}" style="${colStyle(col)}">${cellInner(col,s)}</div>`;});
+    html+='</div>';
+  });
+  document.getElementById('tableMount').innerHTML=html;
+  // 요약 메트릭
+  const acc=list.length?Math.round(list.reduce((a,s)=>a+s.accuracy,0)/list.length):0;
+  const hits=list.filter(s=>s.hit!=null);
+  document.getElementById('avgAcc').textContent=list.length?acc+'%':'–';
+  document.getElementById('avgHit').textContent=hits.length?Math.round(hits.reduce((a,s)=>a+s.hit,0)/hits.length)+'%':'–';
+  const klabel={code:'SKU 코드',sku:'SKU 코드',accuracy:'정확도',hit:'적중률',leadtime:'리드타임'};
+  FORECAST_COLS.monthly.concat(FORECAST_COLS.weekly).forEach(c=>klabel[c.key]=c.label);
+  const sl=document.getElementById('sortLabel'); if(sl)sl.textContent='정렬 : '+(klabel[state.sortKey]||state.sortKey)+' '+(state.sortDir==='asc'?'오름차순':'내림차순');
+  // 상태 카드 / 칩 카운트 (현재 스코프)
+  const cnt=k=>base.filter(s=>s.statuses.includes(k)).length;
+  ['over','short','stockout','yoy','bias'].forEach(k=>{
+    const el=document.getElementById('kpi-'+k); if(el)el.textContent=cnt(k);
+    const b=document.querySelector(`#statusChips [data-cnt="${k}"]`); if(b)b.textContent=cnt(k);
+  });
+  // 라벨 바: 분류 브레드크럼 + 숨긴 열 수 + 해제
+  const crumbEl=document.getElementById('crumb'); crumbEl.childNodes[0].nodeValue=catPathLabel();
+  const nHidden=state.hiddenCols.size;
+  document.getElementById('hideLabel').textContent=`${nHidden}개 열 숨김`;
+  document.getElementById('restoreBtn').style.display=nHidden>0?'':'none';
+  syncCheckAll();
+  syncSticky();
+  applyFrozen();
+}
+/* 카테고리 헤더 높이 = 데이터테이블 첫번째 상단바(dtlbar)와 동일 */
+function syncSticky(){
+  const dtl=document.querySelector('.dtlbar'), ch=document.querySelector('.cathead');
+  if(dtl&&ch) ch.style.height=dtl.offsetHeight+'px';
+}
+/* 좌측 고정 열: SKU명·상태까지(체크·즐겨찾기·sku·status) sticky-left.
+   SKU 열이 flex(가변폭)라 헤더 셀 실측 폭으로 left 오프셋을 누적 계산해 thead·tbody 전 셀에 적용 */
+function applyFrozen(){
+  const FROZEN=['chk','star','sku','status'];
+  const mount=document.getElementById('tableMount');
+  const headRow=mount&&mount.querySelector('.thead');
+  if(!headRow) return;
+  let left=0;
+  FROZEN.forEach((key,i)=>{
+    const h=headRow.querySelector(`.tc[data-col="${key}"]`);
+    if(!h) return;   // 가드(이 열들은 숨김 불가)
+    mount.querySelectorAll(`.tc[data-col="${key}"]`).forEach(c=>{
+      c.style.left=left+'px';
+      c.classList.add('is-frozen');
+      c.classList.toggle('frozen-edge', i===FROZEN.length-1);
+    });
+    left+=h.getBoundingClientRect().width;
+  });
+}
+window.addEventListener('resize',()=>{syncSticky();applyFrozen();});
+/* 데이터/카테고리 스크롤 시 요약 매트릭스 collapse(사라짐) — 맨 위로 돌아오면 복귀.
+   catlist 는 매번 재렌더되므로 scrollwrap 에서 capture 로 위임 */
+function bindSummaryCollapse(){
+  document.querySelector('.scrollwrap').addEventListener('scroll',e=>{
+    const t=e.target;
+    if(t.classList&&(t.classList.contains('tablescroll')||t.classList.contains('catlist')))
+      document.querySelector('.summary').classList.toggle('collapsed',t.scrollTop>4);
+  },true);
+}
+
+/* ===== 모드 / 카드필터 / 프리셋 / 정렬 ===== */
+function setMode(m){
+  if(state.mode===m)return; state.mode=m;
+  if(state.sortKey&&(state.sortKey[0]==='m'||state.sortKey[0]==='w')){state.sortKey='code';state.sortDir='asc';}
+  renderTargetMenu();   // 타겟월/타겟주 옵션 전환
+  renderTable();
+}
+function setStatusFilter(s){if(state.statusF.has(s))state.statusF.delete(s);else state.statusF.add(s);renderTable();}
+function applyPreset(name){ state.preset=name||null; renderTable(); }
+/* ===== DDS Menu 드롭다운(월/주·프리셋) ===== */
+// 연/월 단위로 그룹(divider+라벨)
+const TARGET_OPTS={
+  monthly:[{label:'2026년',items:['2026-10','2026-09','2026-08','2026-07']},{label:'2025년',items:['2025-12','2025-11']}],
+  weekly:[{label:'2026년 10월',items:['2026-W42 (10/12~)','2026-W41 (10/5~)']},{label:'2026년 9월',items:['2026-W40 (9/28~)','2026-W39 (9/21~)']}]
+};
+function renderTargetMenu(){
+  const menu=document.getElementById('ddTarget-menu'),val=document.getElementById('ddTarget-val');
+  const groups=TARGET_OPTS[state.mode]; const first=groups[0].items[0]; val.textContent=first;
+  menu.innerHTML=groups.map((g,gi)=>(gi>0?'<div class="menu-divider"></div>':'')
+    +`<div class="menu-label t-caption-1-medium">${g.label}</div>`
+    +g.items.map(o=>`<button class="menu-item${o===first?' sel':''}" data-v="${o}">${o}</button>`).join('')).join('');
+  menu.querySelectorAll('.menu-item').forEach(b=>b.onclick=()=>{val.textContent=b.dataset.v;
+    menu.querySelectorAll('.menu-item').forEach(x=>x.classList.toggle('sel',x===b));closeDD();});
+}
+function toggleDD(e,id){e.stopPropagation();const menu=document.getElementById(id+'-menu');const wasOpen=menu.classList.contains('open');closeDD();if(!wasOpen)menu.classList.add('open');}
+function closeDD(){document.querySelectorAll('.ddmenu.open').forEach(m=>m.classList.remove('open'));}
+function pickPreset(v,label){state.preset=v||null;document.getElementById('ddPreset-val').textContent=label;
+  document.querySelectorAll('#ddPreset-menu .menu-item').forEach(b=>b.classList.toggle('sel',b.dataset.v===v));closeDD();renderTable();}
+function sortBy(k){ if(state.sortKey===k)state.sortDir=state.sortDir==='asc'?'desc':'asc'; else{state.sortKey=k;state.sortDir='asc';} renderTable(); }
+
+/* ===== 적중률 / AI vs 3M Config (트리거 위치 팝오버) ===== */
+// 딤 없이 트리거(버튼) 위치에 그림자로 띄운다. 화면 경계는 클램프, 아래 공간 부족 시 위로 뒤집음.
+function positionPop(cardEl,trigEl){
+  if(!trigEl){cardEl.style.left='50%';cardEl.style.top='80px';cardEl.style.transform='translateX(-50%)';return;}
+  cardEl.style.transform='';
+  const r=trigEl.getBoundingClientRect(),vw=innerWidth,vh=innerHeight;
+  const cw=cardEl.offsetWidth,ch=cardEl.offsetHeight;
+  let left=Math.min(Math.max(8,r.right-cw),vw-cw-8);
+  let top=r.bottom+8; if(top+ch>vh-8)top=Math.max(8,r.top-ch-8);
+  cardEl.style.left=left+'px';cardEl.style.top=top+'px';}
+function openCfg(kind,trig){
+  const back=document.getElementById(kind==='hit'?'hitBack':'aivsBack');
+  if(kind==='hit'){document.getElementById('cfg-lo').value=state.hitCfg.lo;document.getElementById('cfg-hi').value=state.hitCfg.hi;}
+  else{document.getElementById('cfg-aivs').value=state.aiVsThreshold;}
+  back.classList.add('open');positionPop(back.querySelector('.mcard'),trig);}
+function closeCfg(kind){document.getElementById(kind==='hit'?'hitBack':'aivsBack').classList.remove('open');}
+function saveHitCfg(){const lo=+document.getElementById('cfg-lo').value,hi=+document.getElementById('cfg-hi').value;
+  if(isNaN(lo)||isNaN(hi)||lo>=hi){alert('정상 범위는 "하한 < 상한"으로 입력해 주세요.');return;}
+  state.hitCfg={lo,hi};closeCfg('hit');renderTable();}
+function resetHitCfg(){document.getElementById('cfg-lo').value=80;document.getElementById('cfg-hi').value=120;}
+function saveAiVsCfg(){const t=+document.getElementById('cfg-aivs').value;
+  if(isNaN(t)||t<=0){alert('임계값은 0보다 큰 숫자로 입력해 주세요.');return;} state.aiVsThreshold=t;closeCfg('aivs');renderTable();}
+function resetAiVsCfg(){document.getElementById('cfg-aivs').value=15;}
+
+/* ===== 선택 / 일괄 툴바 ===== */
+function toggleSelect(code){ if(state.selected.has(code))state.selected.delete(code); else state.selected.add(code); renderTable(); updateBulk(); }
+function syncCheckAll(){const{list}=getList();const all=list.length&&list.every(s=>state.selected.has(s.code));
+  const cb=document.querySelector('#tableMount [data-chkall]'); if(cb)cb.classList.toggle('on',!!all);}
+function toggleSelectAll(){const{list}=getList();const all=list.length&&list.every(s=>state.selected.has(s.code));
+  if(all)list.forEach(s=>state.selected.delete(s.code)); else list.forEach(s=>state.selected.add(s.code));
+  renderTable();updateBulk();}
+function clearSelection(){state.selected.clear();renderTable();updateBulk();}
+function updateBulk(){const bar=document.getElementById('bulkbar');document.getElementById('bulkCount').textContent='선택 '+state.selected.size+'건';bar.classList.toggle('show',state.selected.size>0);if(typeof syncSticky==='function')syncSticky();}
+function bulkExport(){alert('다음 SKU를 CSV로 내보냅니다:\n'+[...state.selected].join(', '));}
+
+/* ===== 테이블 이벤트 위임 ===== */
+document.getElementById('tableMount').addEventListener('click',e=>{
+  if(e.target.closest('.th-rz'))return;   // 리사이즈 핸들 클릭 무시
+  const hideBtn=e.target.closest('[data-hide]'); if(hideBtn){e.stopPropagation();state.hiddenCols.add(hideBtn.dataset.hide);renderTable();return;}
+  const sortBtn=e.target.closest('[data-sort]'); if(sortBtn){sortBy(sortBtn.dataset.sort);return;}
+  const cfgBtn=e.target.closest('[data-cfg]'); if(cfgBtn){e.stopPropagation();openCfg(cfgBtn.dataset.cfg,cfgBtn);return;}
+  const chkAll=e.target.closest('[data-chkall]'); if(chkAll){toggleSelectAll();return;}
+  const chk=e.target.closest('[data-chk]'); if(chk){toggleSelect(chk.dataset.chk);return;}
+  const star=e.target.closest('[data-star]'); if(star){const c=star.dataset.star; if(FAV.has(c))FAV.delete(c); else FAV.add(c); star.classList.toggle('on');star.innerHTML=S.STAR(FAV.has(c));return;}
+});
+function restoreCols(){state.hiddenCols.clear();renderTable();}
+/* ===== 열 너비 조정(리사이즈 드래그) ===== */
+document.getElementById('tableMount').addEventListener('mousedown',e=>{
+  const h=e.target.closest('.th-rz'); if(!h)return;
+  e.preventDefault();e.stopPropagation();
+  const key=h.dataset.rz, cell=h.closest('.tc'), startX=e.clientX, startW=cell.getBoundingClientRect().width;
+  document.body.style.cursor='col-resize';h.classList.add('drag');
+  const isLeft=key==='sku', base=COL_W0[key]||colMinW(key);
+  const move=ev=>{const w=Math.max(colMinW(key),Math.round(startW+(ev.clientX-startX)));state.colW[key]=w;
+    const extra=(!isLeft&&w>base)?(w-base):0;   // 늘어난 폭은 오른쪽 패딩으로 → 콘텐츠 기본 폭 중앙에 고정
+    document.querySelectorAll(`.tc.col-${key}`).forEach(c=>{c.style.width=c.style.minWidth=c.style.maxWidth=w+'px';
+      c.style.paddingRight=extra?`calc(var(--space-3) + ${extra}px)`:'';});
+    applyFrozen();};   /* 고정 열 폭 변경 시 left 오프셋 즉시 재계산 */
+  const up=()=>{document.removeEventListener('mousemove',move);document.removeEventListener('mouseup',up);document.body.style.cursor='';h.classList.remove('drag');renderTable();};
+  document.addEventListener('mousemove',move);document.addEventListener('mouseup',up);
+});
+
+/* ===== 임계값 모달 ===== */
+const THRESHOLDS={stock:{global:{over:60,short:30,stockout:0},cat:{tropical:{over:45,short:5,stockout:null},L4:{over:30,short:4,stockout:null},'dried-fruit':{over:90,short:14,stockout:3}}},demand:{yoy:20,mom:20},bias:{over:20,under:20}};
+function buildStockNodes(){const nodes=[];CATEGORIES.forEach(top=>{
+  nodes.push({id:top.id,label:top.label,level:0,parentId:null,hasChildren:(top.sub||[]).length>0});
+  (top.sub||[]).forEach(mid=>{nodes.push({id:mid.id,label:mid.label,level:1,parentId:top.id,hasChildren:(mid.items||[]).length>0});
+    (mid.items||[]).forEach(leaf=>nodes.push({id:leaf.id,label:leaf.label,level:2,parentId:mid.id,hasChildren:false}));});});
+  return nodes;}
+const STOCK_NODES=buildStockNodes();const STOCK_BY_ID={};STOCK_NODES.forEach(n=>STOCK_BY_ID[n.id]=n);
+const stockExpanded=new Set();
+function effStock(id,f){let n=STOCK_BY_ID[id];while(n){const c=THRESHOLDS.stock.cat[n.id];if(c&&c[f]!=null&&c[f]!=='')return Number(c[f]);n=n.parentId?STOCK_BY_ID[n.parentId]:null;}return Number(THRESHOLDS.stock.global[f]);}
+function fieldCustom(id,f){const c=THRESHOLDS.stock.cat[id];return !!(c&&c[f]!=null&&c[f]!=='');}
+function rowCustom(id){return ['over','short','stockout'].some(f=>fieldCustom(id,f));}
+function nodeVisible(n){let p=n.parentId;while(p){if(!stockExpanded.has(p))return false;p=STOCK_BY_ID[p].parentId;}return true;}
+const RST='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6M20 20v-6h-6"/><path d="M20 9a8 8 0 0 0-14-3M4 15a8 8 0 0 0 14 3"/></svg>';
+function renderStockTree(){const tb=document.getElementById('thr-stock-tree');if(!tb)return;const pad=[10,28,46];let html='';
+  STOCK_NODES.forEach(node=>{if(!nodeVisible(node))return;const open=stockExpanded.has(node.id);
+    const chev=node.hasChildren?`<span class="thr-chev" onclick="toggleStockNode('${node.id}')">${open?'▾':'▸'}</span>`:`<span class="thr-chev leaf">▸</span>`;
+    const cells=['over','short','stockout'].map(f=>{const val=effStock(node.id,f);
+      return `<td><input class="thr-cell" type="number" value="${val}" onchange="onStockCellChange('${node.id}','${f}',this.value)"></td>`;}).join('');
+    html+=`<tr><td class="nm" style="padding-left:${pad[node.level]}px;font-weight:${node.level===0?600:400}">${chev} ${node.label}</td>${cells}</tr>`;});
+  tb.innerHTML=html;}
+function toggleStockNode(id){stockExpanded.has(id)?stockExpanded.delete(id):stockExpanded.add(id);renderStockTree();}
+function onStockCellChange(id,f,raw){const v=String(raw).trim();if(!THRESHOLDS.stock.cat[id])THRESHOLDS.stock.cat[id]={over:null,short:null,stockout:null};THRESHOLDS.stock.cat[id][f]=v===''?null:Number(v);renderStockTree();}
+function resetStockRow(id){delete THRESHOLDS.stock.cat[id];renderStockTree();}
+function syncGlobalStock(){THRESHOLDS.stock.global={over:+document.getElementById('g-stock-over').value,short:+document.getElementById('g-stock-short').value,stockout:+document.getElementById('g-stock-out').value};}
+function globalStockValid(){const g=THRESHOLDS.stock.global;return g.stockout<g.short&&g.short<g.over;}
+function toggleStockWarn(){const w=document.getElementById('thr-stock-warn');if(w)w.classList.toggle('show',!globalStockValid());}
+function onGlobalStockChange(){['g-stock-over','g-stock-short','g-stock-out'].forEach(id=>document.getElementById(id).classList.remove('invalid'));syncGlobalStock();toggleStockWarn();renderStockTree();}
+function applyGlobalStockToAll(){syncGlobalStock();THRESHOLDS.stock.cat={};renderStockTree();}
+/* 카테고리별 트리 토글 — 기본 접힘, 클릭 시 펼침 */
+function setCatTree(open){const w=document.getElementById('thr-treewrap'),t=document.getElementById('thr-cat-toggle');
+  if(!w||!t)return;w.style.display=open?'block':'none';t.setAttribute('aria-expanded',open?'true':'false');}
+function toggleCatTree(){const t=document.getElementById('thr-cat-toggle');setCatTree(t.getAttribute('aria-expanded')!=='true');}
+/* 섹션별 초기화 — 시스템 기본값으로 되돌림 */
+const THR_DEFAULTS={stock:{over:60,short:30,stockout:0},demand:{yoy:20,mom:20},bias:{over:20,under:20}};
+function resetStockSection(){THRESHOLDS.stock={global:{...THR_DEFAULTS.stock},cat:{}};
+  document.getElementById('g-stock-over').value=THR_DEFAULTS.stock.over;document.getElementById('g-stock-short').value=THR_DEFAULTS.stock.short;document.getElementById('g-stock-out').value=THR_DEFAULTS.stock.stockout;
+  ['g-stock-over','g-stock-short','g-stock-out'].forEach(id=>document.getElementById(id).classList.remove('invalid'));toggleStockWarn();renderStockTree();}
+function resetDemandSection(){document.getElementById('g-yoy').value=THR_DEFAULTS.demand.yoy;document.getElementById('g-mom').value=THR_DEFAULTS.demand.mom;}
+function resetBiasSection(){document.getElementById('g-bias-over').value=THR_DEFAULTS.bias.over;document.getElementById('g-bias-under').value=THR_DEFAULTS.bias.under;}
+function validateStock(){const e=[];const g=THRESHOLDS.stock.global;if(!(g.stockout<g.short&&g.short<g.over))e.push('global');
+  STOCK_NODES.forEach(n=>{if(!(effStock(n.id,'stockout')<effStock(n.id,'short')&&effStock(n.id,'short')<effStock(n.id,'over')))e.push(n.id);});return e;}
+function markInvalid(errs){const w=document.getElementById('thr-stock-warn');if(w&&errs.length)w.classList.add('show');
+  if(errs.includes('global'))['g-stock-over','g-stock-short','g-stock-out'].forEach(id=>document.getElementById(id).classList.add('invalid'));
+  const ne=errs.filter(x=>x!=='global');if(ne.length){ne.forEach(id=>{let p=STOCK_BY_ID[id].parentId;while(p){stockExpanded.add(p);p=STOCK_BY_ID[p].parentId;}});renderStockTree();
+    document.querySelectorAll('#thr-stock-tree tr').forEach(tr=>{const nc=tr.querySelector('.nm');if(!nc)return;const label=nc.textContent.trim().replace(/^[▾▸]\s*/,'');
+      const node=STOCK_NODES.find(n=>n.label===label&&ne.includes(n.id));if(node)tr.querySelectorAll('.thr-cell').forEach(i=>i.classList.add('invalid'));});}}
+function renderHighlightSubs(){const s=THRESHOLDS.stock.global,d=THRESHOLDS.demand,b=THRESHOLDS.bias;
+  const set=(id,t)=>{const el=document.getElementById(id);if(el)el.textContent=t;};
+  set('sub-over',`커버리지 ${s.over}일 이상`);set('sub-short',`커버리지 ${s.short}일 이하`);set('sub-stockout',`커버리지 ${s.stockout}일 이하`);
+  set('sub-yoy',d.yoy===d.mom?`YoY·MoM ±${d.yoy}% 초과`:`YoY ±${d.yoy}% · MoM ±${d.mom}% 초과`);
+  set('sub-bias',b.over===b.under?`최근 3개월 ±${b.over}% 초과`:`최근 3개월 +${b.over}% / −${b.under}% 초과`);}
+function openThrModal(){document.getElementById('g-stock-over').value=THRESHOLDS.stock.global.over;document.getElementById('g-stock-short').value=THRESHOLDS.stock.global.short;document.getElementById('g-stock-out').value=THRESHOLDS.stock.global.stockout;
+  document.getElementById('g-yoy').value=THRESHOLDS.demand.yoy;document.getElementById('g-mom').value=THRESHOLDS.demand.mom;document.getElementById('g-bias-over').value=THRESHOLDS.bias.over;document.getElementById('g-bias-under').value=THRESHOLDS.bias.under;
+  ['g-stock-over','g-stock-short','g-stock-out'].forEach(id=>document.getElementById(id).classList.remove('invalid'));toggleStockWarn();renderStockTree();setCatTree(false);document.getElementById('thrBack').classList.add('open');}
+function closeThrModal(){document.getElementById('thrBack').classList.remove('open');}
+function saveThresholds(){syncGlobalStock();THRESHOLDS.demand={yoy:+document.getElementById('g-yoy').value,mom:+document.getElementById('g-mom').value};THRESHOLDS.bias={over:+document.getElementById('g-bias-over').value,under:+document.getElementById('g-bias-under').value};
+  const errs=validateStock();if(errs.length){markInvalid(errs);return;}
+  closeThrModal();renderHighlightSubs();renderTable();}
+
+/* ===== S&OP 마감일 설정 ===== */
+const SOP_TODAY=new Date(2026,3,27),SOP_HOLIDAYS=['2026-05-05','2026-05-25'],SOP_WD=['일','월','화','수','목','금','토'];
+const SOP_STATE={mode:'rule',directDate:'2026-04-30',ruleType:'nth-weekday',nth:'last',weekday:4,dayOfMonth:25};let SOP_DRAFT=null;
+function sopYmd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function sopStrip(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
+function sopIsBiz(d){const w=d.getDay();return w!==0&&w!==6&&!SOP_HOLIDAYS.includes(sopYmd(d));}
+function sopPrevBiz(d){const x=new Date(d);while(!sopIsBiz(x))x.setDate(x.getDate()-1);return x;}
+function sopNthWeekday(y,m,nth,wd){if(nth==='last'){const x=new Date(y,m+1,0);while(x.getDay()!==wd)x.setDate(x.getDate()-1);return x;}const f=new Date(y,m,1);const off=(wd-f.getDay()+7)%7;return new Date(y,m,1+off+(Number(nth)-1)*7);}
+function sopRuleDate(st,y,m){if(st.ruleType==='nth-weekday')return sopNthWeekday(y,m,st.nth,st.weekday);return new Date(y,m,Math.min(Number(st.dayOfMonth),new Date(y,m+1,0).getDate()));}
+function sopDeadline(st){if(st.mode==='direct')return st.directDate?sopPrevBiz(new Date(st.directDate+'T00:00:00')):null;
+  let y=SOP_TODAY.getFullYear(),m=SOP_TODAY.getMonth();let d=sopPrevBiz(sopRuleDate(st,y,m));
+  if(sopStrip(d)<sopStrip(SOP_TODAY)){m++;if(m>11){m=0;y++;}d=sopPrevBiz(sopRuleDate(st,y,m));}return d;}
+function sopDaysUntil(dl){const x=sopStrip(SOP_TODAY),end=sopStrip(dl);let c=0;
+  if(end<=x){let z=new Date(end);while(z<x){z.setDate(z.getDate()+1);if(sopIsBiz(z))c++;}return -c;}
+  let z=new Date(x);while(z<end){z.setDate(z.getDate()+1);if(sopIsBiz(z))c++;}return c;}
+function sopLabel(n){return n>0?'D-'+n:(n===0?'D-day':'D+'+(-n));}
+function renderSopCard(){const d=sopDeadline(SOP_STATE);const box=document.getElementById('sop-box');
+  const dd=document.getElementById('sop-dday'),dt=document.getElementById('sop-date');
+  if(!d){dd.textContent='—';dt.textContent='마감일 미설정';return;}
+  const n=sopDaysUntil(d);   // 긴급 RED 표현 없음 — 항상 label-neutral
+  dd.textContent=sopLabel(n);dt.textContent=sopYmd(d)+' ('+SOP_WD[d.getDay()]+')';}
+function sopModeUI(m){document.getElementById('sop-view-direct').style.display=m==='direct'?'block':'none';document.getElementById('sop-view-rule').style.display=m==='rule'?'block':'none';
+  document.getElementById('sop-seg-direct').classList.toggle('on',m==='direct');document.getElementById('sop-seg-rule').classList.toggle('on',m==='rule');}
+function sopRuleTypeUI(rt){document.getElementById('sop-sub-nth').style.display=rt==='nth-weekday'?'flex':'none';document.getElementById('sop-sub-dom').style.display=rt==='day-of-month'?'flex':'none';}
+/* shadcn 스타일 캘린더 (직접 입력 모드) */
+let SOP_CAL={y:2026,m:3};
+function renderSopCal(){const host=document.getElementById('sop-cal');if(!host)return;
+  const{y,m}=SOP_CAL;const first=new Date(y,m,1);const start=first.getDay();const days=new Date(y,m+1,0).getDate();
+  const prevDays=new Date(y,m,0).getDate();const sel=SOP_DRAFT&&SOP_DRAFT.directDate?SOP_DRAFT.directDate:'';
+  const today=sopYmd(SOP_TODAY);
+  const NAV=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d<0?'M15 18l-6-6 6-6':'M9 18l6-6-6-6'}"/></svg>`;
+  let h=`<div class="cal-h"><button class="cal-nav" onclick="sopCalNav(-1)">${NAV(-1)}</button>`
+    +`<span class="mlabel">${y}년 ${m+1}월</span>`
+    +`<button class="cal-nav" onclick="sopCalNav(1)">${NAV(1)}</button></div>`;
+  h+='<div class="cal-grid">'+SOP_WD.map(w=>`<div class="cal-wd t-caption-1-regular">${w}</div>`).join('');
+  for(let i=0;i<start;i++)h+=`<button class="cal-day muted" disabled>${prevDays-start+1+i}</button>`;
+  for(let d=1;d<=days;d++){const ymd=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const cls=['cal-day'];if(ymd===sel)cls.push('sel');else if(ymd===today)cls.push('today');
+    h+=`<button class="${cls.join(' ')}" onclick="sopPickDate('${ymd}')">${d}</button>`;}
+  const tail=(start+days)%7;if(tail)for(let i=1;i<=7-tail;i++)h+=`<button class="cal-day muted" disabled>${i}</button>`;
+  h+='</div>';host.innerHTML=h;}
+function sopCalNav(dir){let m=SOP_CAL.m+dir,y=SOP_CAL.y;if(m<0){m=11;y--;}if(m>11){m=0;y++;}SOP_CAL={y,m};renderSopCal();}
+function sopPickDate(ymd){if(!SOP_DRAFT)return;SOP_DRAFT.directDate=ymd;renderSopCal();renderSopPreview();}
+
+function openSopModal(trig){SOP_DRAFT=Object.assign({},SOP_STATE);
+  document.getElementById('sop-ruletype').value=SOP_DRAFT.ruleType;
+  document.getElementById('sop-nth').value=String(SOP_DRAFT.nth);document.getElementById('sop-weekday').value=String(SOP_DRAFT.weekday);document.getElementById('sop-dom').value=SOP_DRAFT.dayOfMonth;
+  const d=SOP_DRAFT.directDate?new Date(SOP_DRAFT.directDate+'T00:00:00'):SOP_TODAY;SOP_CAL={y:d.getFullYear(),m:d.getMonth()};
+  sopModeUI(SOP_DRAFT.mode);sopRuleTypeUI(SOP_DRAFT.ruleType);renderSopCal();renderSopPreview();
+  const back=document.getElementById('sopBack');back.classList.add('open');positionPop(back.querySelector('.mcard'),trig||document.getElementById('sop-gear'));}
+function closeSopModal(){document.getElementById('sopBack').classList.remove('open');SOP_DRAFT=null;}
+function setSopMode(m){if(!SOP_DRAFT)return;SOP_DRAFT.mode=m;sopModeUI(m);if(m==='direct')renderSopCal();renderSopPreview();}
+function onSopRuleTypeChange(){if(!SOP_DRAFT)return;SOP_DRAFT.ruleType=document.getElementById('sop-ruletype').value;sopRuleTypeUI(SOP_DRAFT.ruleType);renderSopPreview();}
+function onSopDraftChange(){if(!SOP_DRAFT)return;SOP_DRAFT.nth=document.getElementById('sop-nth').value;SOP_DRAFT.weekday=+document.getElementById('sop-weekday').value;SOP_DRAFT.dayOfMonth=+document.getElementById('sop-dom').value;renderSopPreview();}
+function renderSopPreview(){const el=document.getElementById('sop-preview-val');const d=sopDeadline(SOP_DRAFT);if(!d){el.textContent='—';return;}
+  const n=sopDaysUntil(d);const cls=(n>=0&&n<=3)?'dn':'dn calm';el.innerHTML=sopYmd(d)+' ('+SOP_WD[d.getDay()]+') <span class="'+cls+'">'+sopLabel(n)+'</span>';}
+function saveSop(){if(SOP_DRAFT){if(SOP_DRAFT.mode==='direct'&&!SOP_DRAFT.directDate){alert('마감일을 선택해 주세요.');return;}Object.assign(SOP_STATE,SOP_DRAFT);}closeSopModal();renderSopCard();}
+
+/* ===== 전역 클릭/키 핸들러 ===== */
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.ddsel'))closeDD();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){
+  ['thrBack','hitBack','aivsBack','sopBack'].forEach(id=>{const el=document.getElementById(id);if(el&&el.classList.contains('open'))el.classList.remove('open');});
+}});
+
+/* ===== 탑바 월간/주간 토글 ===== */
+document.querySelectorAll('#periodSeg button').forEach((b,i)=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#periodSeg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  document.getElementById('periodSeg').classList.toggle('is-2',i===1);
+  setMode(i===1?'weekly':'monthly');
+}));
+
+/* ===== 매트릭스 카드는 표시 전용(보드). 필터는 아래 상태 칩에서만. ===== */
+document.querySelectorAll('#statusChips .fchip').forEach(c=>c.addEventListener('click',()=>{
+  setStatusFilter(c.dataset.filter);
+  document.querySelectorAll('#statusChips .fchip').forEach(x=>x.classList.toggle('on',state.statusF.has(x.dataset.filter)));
+}));
+
+/* ===== GNB 접기 ===== */
+document.querySelector('.gnb-collapse').addEventListener('click',()=>{
+  const nav=document.querySelector('.app-shell__nav');nav.classList.toggle('gnb--fold');nav.classList.toggle('gnb--expand');
+});
+
+/* ===== GNB Setting 패널 (설정 → setting, ← 뒤로) ===== */
+function openSetting(){
+  const nav=document.querySelector('.app-shell__nav');
+  nav.dataset.prevFold = nav.classList.contains('gnb--fold')?'1':'0';
+  nav.classList.remove('gnb--fold');nav.classList.add('gnb--expand','is-setting');
+}
+function closeSetting(){
+  const nav=document.querySelector('.app-shell__nav');
+  nav.classList.remove('is-setting');
+  if(nav.dataset.prevFold==='1'){nav.classList.add('gnb--fold');nav.classList.remove('gnb--expand');}
+}
+function setTheme(t){
+  document.documentElement.dataset.theme=t;
+  document.querySelectorAll('[data-set-theme]').forEach(b=>b.classList.toggle('is-active',b.dataset.setTheme===t));
+}
+
+/* ===== 초기 렌더 ===== */
+renderTargetMenu();renderCat();renderTable();renderSopCard();renderHighlightSubs();bindSummaryCollapse();
+</script>
+</body>
+</html>

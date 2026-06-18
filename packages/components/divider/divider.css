@@ -1,0 +1,11 @@
+/* =====================================================================
+   Divider — 글로벌 DDS (Figma: Divider 889:670)
+   Variant: Normal / Neutral / Alternative (선 색) · Type: Normal(1px) / Thick(band) · Vertical T/F
+   토큰만 사용. ===================================================================== */
+.divider{border:0;flex:0 0 auto;background:var(--color-line-normal-normal)}
+.divider--h{height:1px;width:100%}
+.divider--v{width:1px;height:100%;min-height:16px;align-self:stretch}
+.divider--neutral{background:var(--color-line-normal-neutral)}
+.divider--alt{background:var(--color-line-normal-alternative)}
+.divider--thick.divider--h{height:8px;background:var(--color-fill-normal)}   /* 두꺼운 구분 band */
+.divider--thick.divider--v{width:8px;background:var(--color-fill-normal)}

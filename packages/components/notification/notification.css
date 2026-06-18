@@ -1,0 +1,27 @@
+/* =====================================================================
+   Notification — 글로벌 DDS (Figma: Notification 743:207)
+   Small: 한 줄(아이콘+메시지+×) · Large: 제목+본문+액션
+   Property: Message / Caution(주의) / Negative(부정). 토큰만.
+   ===================================================================== */
+.noti{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-half-2) var(--space-4);
+      border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-10);
+      background:var(--color-background-elevated-normal);color:var(--color-label-normal);font-size:14px}
+.noti .ico{width:20px;height:20px;flex:0 0 auto;color:var(--color-label-neutral)}
+.noti .msg{flex:1 1 auto;min-width:0}
+.noti .x{width:18px;height:18px;flex:0 0 auto;cursor:pointer;color:var(--color-label-assistive)}
+.noti--caution{background:var(--color-status-cautionary-subtle);border-color:var(--color-status-cautionary);color:var(--color-status-cautionary)}
+.noti--caution .ico,.noti--caution .x{color:var(--color-status-cautionary)}
+.noti--negative{background:var(--color-status-negative-subtle);border-color:var(--color-status-negative);color:var(--color-status-negative)}
+.noti--negative .ico,.noti--negative .x{color:var(--color-status-negative)}
+
+/* ── Large (제목+본문+액션) ── */
+.noti-lg{display:flex;flex-direction:column;gap:var(--space-2);width:340px;padding:var(--space-4);
+         border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-12);background:var(--color-background-elevated-normal)}
+.noti-lg .hd{display:flex;align-items:center;gap:var(--space-2)}
+.noti-lg .ico{width:20px;height:20px;flex:0 0 auto;color:var(--color-label-neutral)}
+.noti-lg .ttl{flex:1;font-weight:600;color:var(--color-label-normal)}
+.noti-lg .x{width:18px;height:18px;flex:0 0 auto;cursor:pointer;color:var(--color-label-assistive)}
+.noti-lg .body{color:var(--color-label-neutral);font-size:14px;line-height:1.5}
+.noti-lg .act{display:flex;justify-content:flex-end;margin-top:var(--space-1)}
+.noti-lg--negative{background:var(--color-status-negative-subtle);border-color:var(--color-status-negative)}
+.noti-lg--negative .ico{color:var(--color-status-negative)}

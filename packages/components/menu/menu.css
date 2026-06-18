@@ -1,0 +1,18 @@
+/* =====================================================================
+   Menu — 글로벌 DDS (Figma: Menu 771:57)
+   Menu(컨테이너) · Menu Item(Default/Hover/Disabled) · Separator · Header · Shortcut
+   Select·드롭다운의 옵션 리스트로 재사용. 토큰만.
+   ===================================================================== */
+.menu{min-width:200px;background:var(--color-background-elevated-normal);border:1px solid var(--color-line-normal-normal);
+      border-radius:var(--radius-10);box-shadow:var(--shadow-lg);padding:var(--space-1)}
+.menu-head{padding:var(--space-2) var(--space-3) var(--space-half-1);color:var(--color-label-assistive);font-size:12px}
+.menu-sep{height:1px;background:var(--color-line-normal-alternative);margin:var(--space-1) 0;border:0}
+.menu-item{display:flex;align-items:center;gap:var(--space-2);width:100%;height:40px;padding:0 var(--space-3);
+           border:none;background:transparent;cursor:pointer;border-radius:var(--radius-6);text-align:left;
+           color:var(--color-label-normal);font:inherit;font-size:14px;white-space:nowrap}
+.menu-item .ico{width:18px;height:18px;flex:0 0 auto;color:var(--color-label-neutral)}
+.menu-item .sc{margin-left:auto;color:var(--color-label-assistive);font-size:12px}
+.menu-item:hover{background:var(--color-interaction-hover)}
+.menu-item.is-selected{color:var(--color-accent-blue);background:var(--color-accent-blue-subtle)}
+.menu-item.is-disabled{color:var(--color-label-disable);cursor:not-allowed}
+.menu-item.is-disabled .ico{color:var(--color-label-disable)}

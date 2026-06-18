@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light" class="ds-scroll-root">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deepflow 컴포넌트 — 디자인 시스템</title>
+<!-- 토큰 · 타이포 · 폰트 -->
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link rel="stylesheet" href="../design-system/typography.css">
+<link rel="stylesheet" href="../fonts/pretendard/pretendard.css">
+<!-- 각 컴포넌트의 소스(=진실). 이 한 파일에서 모두 link 해 함께 렌더한다. -->
+<link rel="stylesheet" href="./gnb/gnb.css">
+<link rel="stylesheet" href="./layout/layout.css">
+<link rel="stylesheet" href="./category-panel/category-panel.css">
+<link rel="stylesheet" href="./data-table/data-table.css">
+<link rel="stylesheet" href="./button/button.css">
+<link rel="stylesheet" href="./select/select.css">
+<link rel="stylesheet" href="./menu/menu.css">
+<link rel="stylesheet" href="./tag/tag.css">
+<link rel="stylesheet" href="./switch/switch.css">
+<link rel="stylesheet" href="./checkbox/checkbox.css">
+<link rel="stylesheet" href="./input/input.css">
+<link rel="stylesheet" href="./calendar/calendar.css">
+<link rel="stylesheet" href="./avatar/avatar.css">
+<link rel="stylesheet" href="./accordion/accordion.css">
+<link rel="stylesheet" href="./notification/notification.css">
+<link rel="stylesheet" href="./dialog/dialog.css">
+<link rel="stylesheet" href="./pagination/pagination.css">
+<link rel="stylesheet" href="./divider/divider.css">
+<link rel="stylesheet" href="./scrollbar/scrollbar.css">
+<link rel="stylesheet" href="./tooltip/tooltip.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--color-background-normal-alternative);
+       font-family:Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--color-label-normal);
+       display:grid;grid-template-columns:200px 1fr}
+  /* 좌측 인덱스 */
+  .idx{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:var(--space-6) var(--space-4);
+       border-right:1px solid var(--color-line-normal-normal);background:var(--color-background-normal-normal)}
+  .idx .brand{font:700 17px Pretendard;margin-bottom:2px}
+  .idx .ver{color:var(--color-label-assistive);font-size:12px;margin-bottom:var(--space-5)}
+  .idx a{display:block;padding:var(--space-2) var(--space-3);border-radius:var(--radius-6);text-decoration:none;
+         color:var(--color-label-neutral);font-size:14px}
+  .idx a:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+  /* 본문 */
+  main{padding:var(--space-8) var(--space-9);max-width:1180px}
+  h1{font:700 24px Pretendard;margin:0 0 4px}
+  .lead{color:var(--color-label-neutral);margin:0 0 var(--space-8);line-height:1.6;max-width:720px}
+  section{margin-bottom:var(--space-12);scroll-margin-top:var(--space-6)}
+  h2{font:700 18px Pretendard;margin:0 0 2px;padding-bottom:var(--space-2);border-bottom:1px solid var(--color-line-normal-normal)}
+  /* 계층 라벨(Global / Feature) */
+  .layer{font:700 13px Pretendard;letter-spacing:.04em;text-transform:uppercase;color:var(--color-label-assistive);
+         margin:var(--space-8) 0 var(--space-5);padding-bottom:var(--space-2);border-bottom:2px solid var(--color-line-solid-normal)}
+  .layer:first-of-type{margin-top:0}
+  .idx .grp{font:700 11px Pretendard;letter-spacing:.04em;text-transform:uppercase;color:var(--color-label-assistive);margin:var(--space-4) 0 var(--space-1);padding:0 var(--space-3)}
+  /* 버튼 데모 매트릭스 */
+  .btnmatrix{display:grid;grid-template-columns:auto repeat(3,1fr);gap:var(--space-3) var(--space-5);align-items:center;
+             border:1px solid var(--color-line-normal-neutral);border-radius:var(--radius-12);padding:var(--space-5);
+             background:var(--color-background-normal-normal);max-width:680px}
+  .btnmatrix .vlabel{color:var(--color-label-neutral);font-size:13px}
+  .btnmatrix .colh{color:var(--color-label-assistive);font-size:12px;text-align:center}
+  .btnrow{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap}
+  .sizes{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap;
+         border:1px solid var(--color-line-normal-neutral);border-radius:var(--radius-12);padding:var(--space-5);background:var(--color-background-normal-normal)}
+  .desc{color:var(--color-label-neutral);font-size:13px;line-height:1.6;margin:var(--space-3) 0 var(--space-5);max-width:760px}
+  .desc b{color:var(--color-label-normal)}
+  .states{display:flex;flex-wrap:wrap;gap:6px;margin:var(--space-3) 0 var(--space-5)}
+  .chip{font-size:12px;color:var(--color-label-neutral);background:var(--color-fill-normal);
+        border-radius:var(--radius-max);padding:3px var(--space-3)}
+  .frames{display:flex;gap:var(--space-6);flex-wrap:wrap;align-items:flex-start}
+  .frame{display:flex;flex-direction:column;gap:var(--space-2)}
+  .cap{font-size:12px;color:var(--color-label-assistive)}
+  .gframe{height:auto;min-height:420px;border:1px solid var(--color-line-normal-neutral);border-radius:var(--radius-12);overflow:hidden;background:var(--color-background-normal-normal)}
+  .gframe .gnb{height:auto;min-height:420px}   /* 내용 높이에 맞춰 표시 → 스크롤/겹침 없음 */
+  /* 패널/테이블 미리보기 틀 */
+  .stage{border:1px solid var(--color-line-normal-neutral);border-radius:var(--radius-12);overflow:hidden;background:var(--color-background-normal-normal)}
+  .stage--panel{height:440px;display:flex}
+  .stage--table{height:420px;display:flex;flex-direction:column}
+  .toolbar{display:flex;gap:8px;margin-bottom:var(--space-3)}
+  .toolbar button{height:30px;padding:0 12px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+                  background:var(--color-background-elevated-normal);color:var(--color-label-normal);cursor:pointer;font:inherit}
+  .toolbar button:hover{background:var(--color-interaction-hover)}
+  /* 레이아웃 스키매틱 */
+  .lo{display:flex;height:240px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-10);overflow:hidden}
+  .lo .nav{width:64px;background:var(--color-fill-normal);border-right:1px solid var(--color-line-normal-normal)}
+  .lo .body{flex:1;display:flex;flex-direction:column}
+  .lo .top{height:48px;border-bottom:1px solid var(--color-line-normal-normal);background:var(--color-background-elevated-normal)}
+  .lo .cols{flex:1;display:flex}
+  .lo .content{flex:1;display:grid;grid-template-columns:repeat(12,1fr);gap:6px;padding:var(--space-3)}
+  .lo .content span{background:var(--color-accent-blue-subtle);border-radius:var(--radius-4)}
+  .lo .right{width:200px;border-left:1px solid var(--color-line-normal-normal);background:var(--color-background-normal-alternative)}
+  .lo .lbl{font-size:11px;color:var(--color-label-assistive);padding:4px 6px}
+  /* 툴팁 데모 */
+  .tipwrap{display:flex;gap:64px;flex-wrap:wrap;padding:64px var(--space-6);align-items:center;
+           border:1px solid var(--color-line-normal-neutral);border-radius:var(--radius-12);background:var(--color-background-normal-normal)}
+  .tbtn{width:32px;height:32px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-8);
+        background:var(--color-background-elevated-normal);color:var(--color-label-neutral);display:grid;place-items:center;cursor:pointer}
+  .tbtn:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+  .tbtn svg{width:18px;height:18px}
+</style>
+</head>
+<body>
+
+<aside class="idx">
+  <div class="brand">Deepflow DS</div>
+  <div class="ver">컴포넌트 · 토큰 기반</div>
+  <div class="grp">Global · DDS</div>
+  <a href="#button">Button</a>
+  <a href="#select">Select · Menu</a>
+  <a href="#tag">Tag</a>
+  <a href="#switch">Switch</a>
+  <a href="#choice">Checkbox · Radio</a>
+  <a href="#input">Input · Search</a>
+  <a href="#calendar">Calendar</a>
+  <a href="#notification">Notification</a>
+  <a href="#dialog">Dialog</a>
+  <a href="#avatar">Avatar</a>
+  <a href="#accordion">Accordion</a>
+  <a href="#pagination">Pagination</a>
+  <a href="#divider">Divider</a>
+  <a href="#scrollbar">Scrollbar</a>
+  <a href="#gnb">Side Navigation</a>
+  <a href="#tooltip">Tooltip</a>
+  <div class="grp">Feature · Deepflow</div>
+  <a href="#layout">Layout 셸</a>
+  <a href="#category">Category Panel</a>
+  <a href="#table">Data Table</a>
+</aside>
+
+<main>
+  <h1>Deepflow 공통 컴포넌트</h1>
+  <p class="lead">색·간격·타이포·아이콘은 <code>tokens.css</code> 토큰만 사용한다. 각 컴포넌트의 CSS(소스=진실)를 이 한 파일에서 link 해 상태·동작을 함께 렌더한다.
+  실제 화면은 동일 CSS를 link 하고 마크업/렌더 로직을 복사해 쓴다.</p>
+
+  <h2 class="layer">Global · DDS</h2>
+
+  <!-- ========================= BUTTON ========================= -->
+  <section id="button">
+    <h2>Button</h2>
+    <div class="states"><span class="chip">Primary · Secondary · Line · Subtle · Accent · Danger</span><span class="chip">Size: Large 48 · Medium 36 · Small 24</span><span class="chip">Default / Hover / Disabled</span></div>
+    <p class="desc">DDS Button/Basic(+Accent·Danger) 정본. <b>Primary=primary-normal</b>(다크), Secondary=회색 채움, Line=보더, Subtle=텍스트, Accent=브랜드 블루, Danger=부정. (Hover 열은 <code>.is-hover</code>로 강제 표시)</p>
+    <div class="btnmatrix">
+      <span></span><span class="colh">Default</span><span class="colh">Hover</span><span class="colh">Disabled</span>
+      <span class="vlabel">Primary</span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--primary">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--primary is-hover">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--primary" disabled>Button</button></span>
+      <span class="vlabel">Secondary</span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--secondary">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--secondary is-hover">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--secondary" disabled>Button</button></span>
+      <span class="vlabel">Line</span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--line">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--line is-hover">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--line" disabled>Button</button></span>
+      <span class="vlabel">Subtle</span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--subtle">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--subtle is-hover">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--subtle" disabled>Button</button></span>
+      <span class="vlabel">Accent</span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--accent">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--accent is-hover">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--accent" disabled>Button</button></span>
+      <span class="vlabel">Danger</span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--danger">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--danger is-hover">Button</button></span>
+        <span class="btnrow" style="justify-content:center"><button class="btn btn--md btn--danger" disabled>Button</button></span>
+    </div>
+    <p class="desc" style="margin-top:var(--space-5)">Size — Large / Medium / Small (+ 아이콘 리드)</p>
+    <div class="sizes">
+      <button class="btn btn--lg btn--primary">Large</button>
+      <button class="btn btn--md btn--primary">Medium</button>
+      <button class="btn btn--sm btn--primary">Small</button>
+      <button class="btn btn--md btn--line"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg></span>아이콘 리드</button>
+    </div>
+  </section>
+
+  <!-- ========================= SELECT · MENU ========================= -->
+  <section id="select">
+    <h2>Select · Menu</h2>
+    <div class="states"><span class="chip">Select: Default / Placeholder / Inactive · Label</span><span class="chip">Menu Item: Default / Hover / Selected / Disabled</span></div>
+    <p class="desc">트리거 <b>.select-dds</b> + 옵션 리스트 <b>.menu</b>(menu.css 재사용). 데이터테이블·탑바의 드롭다운 정본.</p>
+    <div class="sizes" style="align-items:flex-start;gap:var(--space-6)">
+      <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+        <span class="cap">Select 트리거</span>
+        <span class="select-dds">2026-10 <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></span>
+        <span class="select-dds is-placeholder">선택하세요 <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></span>
+        <span class="select-dds is-inactive">비활성 <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+        <span class="cap">Menu (열림)</span>
+        <div class="menu" style="width:200px">
+          <div class="menu-head">정렬</div>
+          <button class="menu-item is-selected">전체 SKU</button>
+          <button class="menu-item">담당 SKU</button>
+          <button class="menu-item">즐겨찾기 <span class="sc">⌘F</span></button>
+          <hr class="menu-sep">
+          <button class="menu-item is-disabled">보관됨</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================= TAG ========================= -->
+  <section id="tag">
+    <h2>Tag</h2>
+    <div class="states"><span class="chip">Scheme: Brand / Accent</span><span class="chip">Variant: Primary / Secondary</span><span class="chip">제거형 ×</span><span class="chip">Tag Toggle (On/Off)</span></div>
+    <p class="desc">글로벌 범용 태그 <b>.tag-dds</b>. (데이터테이블의 과잉/부족 등 <b>demand 상태태그는 Feature 레이어로 별도</b> — Data Table 섹션 참고)</p>
+    <div class="sizes" style="gap:var(--space-3)">
+      <span class="tag-dds tag-dds--brand">Tag <span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></span>
+      <span class="tag-dds tag-dds--brand tag-dds--secondary">Tag <span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></span>
+      <span class="tag-dds tag-dds--accent">Tag <span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></span>
+      <span class="tag-dds tag-dds--accent tag-dds--secondary">Tag <span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></span>
+    </div>
+    <div class="sizes" style="gap:var(--space-2);margin-top:var(--space-3)">
+      <span class="cap" style="align-self:center">Tag Toggle Group</span>
+      <span class="tag-toggle-group">
+        <button class="tag-toggle is-on"><span class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>월간</button>
+        <button class="tag-toggle">주간</button>
+        <button class="tag-toggle">일간</button>
+      </span>
+    </div>
+  </section>
+
+  <!-- ========================= SWITCH ========================= -->
+  <section id="switch">
+    <h2>Switch</h2>
+    <div class="states"><span class="chip">On / Off</span><span class="chip">Disabled</span></div>
+    <p class="desc">활성화 여부 토글 <b>.switch</b>(트랙 40×24, accent-blue). 클릭해 보세요.</p>
+    <div class="sizes" style="gap:var(--space-6)">
+      <span class="switch-field"><button class="switch is-on" onclick="this.classList.toggle('is-on')"></button> 켜짐</span>
+      <span class="switch-field"><button class="switch" onclick="this.classList.toggle('is-on')"></button> 꺼짐</span>
+      <span class="switch-field" style="color:var(--color-label-disable)"><button class="switch is-on is-disabled" disabled></button> 비활성</span>
+    </div>
+  </section>
+
+  <!-- ========================= CHECKBOX · RADIO ========================= -->
+  <section id="choice">
+    <h2>Checkbox · Radio</h2>
+    <div class="states"><span class="chip">Checkbox: Uncheck / Check / Indeterminate · Size 20·16</span><span class="chip">Radio: Active · Size 24·20</span><span class="chip">Disabled</span></div>
+    <p class="desc">체크 색 = accent-blue. 데이터테이블 전체선택의 중간상태(Indeterminate)도 동일.</p>
+    <div class="sizes" style="gap:var(--space-6)">
+      <span class="choice-field"><span class="cbx" onclick="this.classList.toggle('is-checked')"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span></span> 미선택</span>
+      <span class="choice-field"><span class="cbx is-checked"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span></span> 선택</span>
+      <span class="choice-field"><span class="cbx is-indeterminate"></span> 일부</span>
+      <span class="choice-field is-disabled"><span class="cbx is-disabled is-checked"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span></span> 비활성</span>
+    </div>
+    <div class="sizes" style="gap:var(--space-6);margin-top:var(--space-3)">
+      <span class="choice-field"><span class="radio" onclick="document.querySelectorAll('#choice .radio').forEach(r=>r.classList.remove('is-active'));this.classList.add('is-active')"></span> 옵션 A</span>
+      <span class="choice-field"><span class="radio is-active"></span> 옵션 B</span>
+      <span class="choice-field is-disabled"><span class="radio is-disabled is-active"></span> 비활성</span>
+    </div>
+  </section>
+
+  <!-- ========================= INPUT · SEARCH ========================= -->
+  <section id="input">
+    <h2>Input · Search · Textarea</h2>
+    <div class="states"><span class="chip">Default / Focus / Error / Disabled</span><span class="chip">Placeholder</span><span class="chip">Search Md·Sm</span></div>
+    <p class="desc">폼 입력 정본. State는 <b>.is-error / :disabled</b>, 라벨은 <b>.field</b> 래퍼.</p>
+    <div class="sizes" style="gap:var(--space-5);align-items:flex-start;flex-wrap:wrap">
+      <label class="field" style="width:200px"><span class="lbl">기본</span><input class="input" value="입력값"></label>
+      <label class="field" style="width:200px"><span class="lbl">플레이스홀더</span><input class="input" placeholder="SKU 명, ID"></label>
+      <label class="field" style="width:200px"><span class="lbl">오류</span><input class="input is-error" value="잘못된 값"><span class="err">형식을 확인해 주세요.</span></label>
+      <label class="field" style="width:200px"><span class="lbl">비활성</span><input class="input" value="비활성" disabled></label>
+    </div>
+    <div class="sizes" style="gap:var(--space-5);align-items:center;margin-top:var(--space-3)">
+      <span class="search-dds" style="width:240px"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><input placeholder="검색 (Md)"></span>
+      <span class="search-dds search-dds--sm" style="width:200px"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><input placeholder="검색 (Sm)"></span>
+      <textarea class="input" style="width:240px" placeholder="메모 (Textarea)"></textarea>
+    </div>
+  </section>
+
+  <!-- ========================= CALENDAR ========================= -->
+  <section id="calendar">
+    <h2>Calendar</h2>
+    <div class="states"><span class="chip">월·년 Select 헤더</span><span class="chip">Day: Default / Hover / Selected(dark) / Range / Today / Disabled</span></div>
+    <p class="desc">DDS Calendar 정본. 선택일 = <b>primary-normal</b>(다크), 범위 = fill. S&OP 마감일 등 기능 화면이 이 <code>calendar.css</code>를 link 해 사용(이전 shadcn 대체).</p>
+    <div class="sizes" style="display:inline-flex;width:auto">
+      <div class="cal">
+        <div class="cal-h">
+          <button class="cal-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <div class="cal-sels">
+            <select class="cal-sel"><option>6월</option></select>
+            <select class="cal-sel"><option>2026</option></select>
+          </div>
+          <button class="cal-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+        </div>
+        <div class="cal-grid" id="calDemoGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================= NOTIFICATION ========================= -->
+  <section id="notification">
+    <h2>Notification</h2>
+    <div class="states"><span class="chip">Small / Large</span><span class="chip">Message / Caution / Negative</span></div>
+    <p class="desc">인라인 알림. Small=한 줄, Large=제목+본문+액션.</p>
+    <div class="sizes" style="flex-direction:column;align-items:stretch;gap:var(--space-3);max-width:520px">
+      <div class="noti"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span><span class="msg">정보를 다시 확인해주세요.</span><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div>
+      <div class="noti noti--caution"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span><span class="msg">주의가 필요한 상태입니다.</span><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div>
+      <div class="noti noti--negative"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg></span><span class="msg">오류가 발생했습니다.</span><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div>
+    </div>
+    <div class="sizes" style="gap:var(--space-4);margin-top:var(--space-3);align-items:flex-start">
+      <div class="noti-lg">
+        <div class="hd"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span><span class="ttl">제목</span><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div>
+        <div class="body">본문 텍스트가 들어갑니다.</div>
+        <div class="act"><button class="btn btn--sm btn--primary">확인</button></div>
+      </div>
+      <div class="noti-lg noti-lg--negative">
+        <div class="hd"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg></span><span class="ttl">오류</span><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div>
+        <div class="body">처리에 실패했습니다.</div>
+        <div class="act"><button class="btn btn--sm btn--danger">다시 시도</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================= DIALOG ========================= -->
+  <section id="dialog">
+    <h2>Dialog</h2>
+    <div class="states"><span class="chip">Type: Card / Sheet</span><span class="chip">딤 배경</span></div>
+    <p class="desc">기본 경고/확인 다이얼로그 <b>.dialog</b>. 기능 모달(기준 설정 등)은 이 위에 얹는 Feature 레이어.</p>
+    <div class="sizes" style="background:var(--color-background-normal-alternative)">
+      <div class="dialog" style="width:400px">
+        <div class="hd"><span class="ttl">삭제하시겠어요?</span><span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span></div>
+        <div class="body">이 작업은 되돌릴 수 없습니다. 선택한 항목이 영구 삭제됩니다.</div>
+        <div class="ft"><button class="btn btn--md btn--line">취소</button><button class="btn btn--md btn--danger">삭제</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================= AVATAR ========================= -->
+  <section id="avatar">
+    <h2>Avatar</h2>
+    <div class="states"><span class="chip">Size L40·M32·S24</span><span class="chip">Circle / Square</span><span class="chip">Group: Overlap / Spaced</span></div>
+    <div class="sizes" style="gap:var(--space-5);align-items:center">
+      <span class="avatar avatar--c1">김</span>
+      <span class="avatar avatar--md avatar--c2">이</span>
+      <span class="avatar avatar--sm avatar--c3">박</span>
+      <span class="avatar avatar--square avatar--c4">팩</span>
+      <span class="cap" style="align-self:center">Group ›</span>
+      <span class="avatar-group is-overlap"><span class="avatar avatar--md avatar--c1">김</span><span class="avatar avatar--md avatar--c2">이</span><span class="avatar avatar--md avatar--c5">박</span></span>
+      <span class="avatar-group is-spaced"><span class="avatar avatar--sm avatar--c3">A</span><span class="avatar avatar--sm avatar--c4">B</span></span>
+    </div>
+  </section>
+
+  <!-- ========================= ACCORDION ========================= -->
+  <section id="accordion">
+    <h2>Accordion</h2>
+    <div class="states"><span class="chip">Item: Open / Closed</span></div>
+    <p class="desc">헤더 클릭 시 펼침/접힘. 기준 설정 모달의 "카테고리별" 토글과 동일 패턴.</p>
+    <div class="sizes" style="display:block;max-width:520px">
+      <div class="accordion">
+        <div class="acc-item is-open"><button class="acc-head" onclick="this.parentElement.classList.toggle('is-open')">수요예측이란? <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button><div class="acc-body">AI가 과거 실적·외부 변수로 미래 수요를 예측해 발주·재고 의사결정을 돕습니다.</div></div>
+        <div class="acc-item"><button class="acc-head" onclick="this.parentElement.classList.toggle('is-open')">적중률은 어떻게 계산되나요? <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></button><div class="acc-body">직전 주기 예측값 ÷ 실제값. 정상 범위를 벗어나면 빨간색으로 표시됩니다.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================= PAGINATION ========================= -->
+  <section id="pagination">
+    <h2>Pagination</h2>
+    <div class="states"><span class="chip">Page: Default / Hover / Current</span><span class="chip">Prev / Next: Disabled</span><span class="chip">Gap …</span></div>
+    <div class="sizes">
+      <nav class="pagination">
+        <button class="pg-btn" disabled><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></span>이전</button>
+        <button class="pg-btn is-current">1</button>
+        <button class="pg-btn">2</button>
+        <button class="pg-btn">3</button>
+        <span class="pg-gap">…</span>
+        <button class="pg-btn">12</button>
+        <button class="pg-btn">다음<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- ========================= DIVIDER ========================= -->
+  <section id="divider">
+    <h2>Divider</h2>
+    <div class="states"><span class="chip">Normal / Neutral / Alternative</span><span class="chip">Normal / Thick</span><span class="chip">H / V</span></div>
+    <div class="sizes" style="flex-direction:column;align-items:stretch;gap:var(--space-3);max-width:420px">
+      <span class="cap">Normal</span><hr class="divider divider--h">
+      <span class="cap">Neutral</span><hr class="divider divider--h divider--neutral">
+      <span class="cap">Alternative</span><hr class="divider divider--h divider--alt">
+      <span class="cap">Thick (band)</span><hr class="divider divider--h divider--thick">
+      <div style="display:flex;align-items:center;gap:var(--space-3);height:40px"><span class="cap">Vertical ›</span><span class="divider divider--v"></span><span class="cap">사이</span></div>
+    </div>
+  </section>
+
+  <!-- ========================= SCROLLBAR ========================= -->
+  <section id="scrollbar">
+    <h2>Scrollbar</h2>
+    <div class="states"><span class="chip">track(배경) 4px</span><span class="chip">thumb(내부) 2.8px</span><span class="chip">.ds-scroll · &lt;html class="ds-scroll-root"&gt;</span></div>
+    <p class="desc">세련된 얇은 스크롤바. 배경 4 / 내부 2.8(transparent border+background-clip). 스크롤 영역에 <b>.ds-scroll</b>, 전역은 <b>.ds-scroll-root</b>. (이 페이지·데이터테이블·카테고리 리스트에 적용됨)</p>
+    <div class="sizes" style="gap:var(--space-5);align-items:flex-start">
+      <div class="ds-scroll" style="width:240px;height:140px;overflow:auto;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-8);padding:var(--space-3);color:var(--color-label-neutral);font-size:13px;line-height:1.7">
+        세로 스크롤 예시.<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12
+      </div>
+      <div class="ds-scroll" style="width:240px;overflow:auto;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-8);padding:var(--space-3);color:var(--color-label-neutral);font-size:13px;white-space:nowrap">
+        가로 스크롤 예시 — 아주 긴 한 줄 텍스트가 오른쪽으로 계속 이어집니다 ………………………………………… 끝.
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================= GNB ========================= -->
+  <section id="gnb">
+    <h2>GNB / Side Navigation</h2>
+    <div class="states"><span class="chip">Type: Expand(240)</span><span class="chip">Fold(80)</span><span class="chip">Setting(240)</span><span class="chip">Item: Inactive / Hover / Active</span><span class="chip">Chip Active</span></div>
+    <p class="desc">앱 좌측 고정 셸. 현재 화면 메뉴만 <b>.gnb-item.is-active</b>. Fold는 아이콘만, Setting은 품목/예측기준/데이터셋 + 테마·언어 칩.</p>
+    <div class="frames">
+      <div class="frame"><span class="cap">Expand</span><div class="gframe">
+      <nav class="gnb gnb--expand">
+        <div class="gnb-main">
+          <div class="gnb-header">
+            <img class="gnb-logo" src="../bi/deepflow-logo-full.svg" alt="deepflow">
+            <button class="gnb-collapse" title="접기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+          </div>
+          <div class="gnb-menu">
+            <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span><span class="txt">대시보드</span></a>
+            <div class="gnb-div"></div>
+            <div class="gnb-group">
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></span><span class="txt">수요예측</span></a>
+              <a class="gnb-item is-active"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="18" height="7" rx="1"/></svg></span><span class="txt">S&amp;OP</span></a>
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg></span><span class="txt">재고관리</span></a>
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 12l3 3 7-8"/></svg></span><span class="txt">생산성 효과</span></a>
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="txt">비즈니스인텔리전스</span></a>
+            </div>
+            <div class="gnb-div"></div>
+            <div class="gnb-group">
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14 13-7 7"/><path d="m5 11 6 6"/><path d="M15 5 9 11l4 4 6-6z"/></svg></span><span class="txt">원자재 가격 예측</span></a>
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/></svg></span><span class="txt">마켓인텔리전스</span></a>
+              <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 2v10l8-3"/></svg></span><span class="txt">분석툴</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="gnb-bottom">
+          <a class="gnb-sub"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 1 1 4.5 2.6c-.9.5-1.6 1.2-1.6 2.4"/><path d="M12 17h.01"/></svg></span><span class="txt">딥플로우 가이드</span></a>
+          <a class="gnb-sub"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 0 0-1.7-1L14.5 2h-5l-.3 2.6a7 7 0 0 0-1.7 1L5.2 4.6l-2 3.4L5.1 9.5a7 7 0 0 0 0 2L3.2 13l2 3.4 2.3-1a7 7 0 0 0 1.7 1L9.5 19h5l.3-2.6a7 7 0 0 0 1.7-1l2.3 1 2-3.4-2-1.5c.1-.3.1-.7.1-1z"/></svg></span><span class="txt">설정</span></a>
+          <div class="gnb-div" style="width:100%;margin:4px 0"></div>
+          <div class="gnb-profile">
+            <div class="who"><div class="avatar">김</div><span class="name">김팩트</span></div>
+            <button class="gnb-logout" title="로그아웃"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
+          </div>
+        </div>
+      </nav></div></div>
+      <div class="frame"><span class="cap">Fold</span><div class="gframe" style="width:80px">
+      <nav class="gnb gnb--fold">
+        <div class="gnb-main">
+          <div class="gnb-header">
+            <img class="gnb-logo" src="../bi/deepflow-logo-icononly.svg" alt="deepflow">
+            <button class="gnb-collapse" title="펼치기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+          </div>
+          <div class="gnb-menu">
+            <a class="gnb-item" title="대시보드"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span><span class="txt">대시보드</span></a>
+            <div class="gnb-div"></div>
+            <div class="gnb-group">
+              <a class="gnb-item" title="수요예측"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></span><span class="txt">수요예측</span></a>
+              <a class="gnb-item is-active" title="S&OP"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="7" rx="1"/><rect x="3" y="14" width="18" height="7" rx="1"/></svg></span><span class="txt">S&amp;OP</span></a>
+              <a class="gnb-item" title="재고관리"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/></svg></span><span class="txt">재고관리</span></a>
+              <a class="gnb-item" title="생산성 효과"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 12l3 3 7-8"/></svg></span><span class="txt">생산성 효과</span></a>
+              <a class="gnb-item" title="비즈니스인텔리전스"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="txt">비즈니스인텔리전스</span></a>
+            </div>
+            <div class="gnb-div"></div>
+            <div class="gnb-group">
+              <a class="gnb-item" title="원자재 가격 예측"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14 13-7 7"/><path d="m5 11 6 6"/><path d="M15 5 9 11l4 4 6-6z"/></svg></span><span class="txt">원자재 가격 예측</span></a>
+              <a class="gnb-item" title="마켓인텔리전스"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/></svg></span><span class="txt">마켓인텔리전스</span></a>
+              <a class="gnb-item" title="분석툴"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 2v10l8-3"/></svg></span><span class="txt">분석툴</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="gnb-bottom">
+          <div class="gnb-div"></div>
+          <div class="gnb-profile"><div class="avatar">김</div></div>
+        </div>
+      </nav></div></div>
+      <div class="frame"><span class="cap">Setting</span><div class="gframe">
+      <nav class="gnb gnb--setting">
+        <div style="display:flex;flex-direction:column;gap:var(--space-4);width:100%">
+          <button class="gnb-back" title="뒤로"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+          <div class="gnb-group">
+            <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h18"/></svg></span><span class="txt">품목 관리</span></a>
+            <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h5"/></svg></span><span class="txt">예측 기준 설정</span></a>
+            <a class="gnb-item"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="txt">데이터셋 관리</span></a>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:var(--space-4);width:100%">
+          <div class="set-row">
+            <span class="k">테마</span>
+            <div class="chips">
+              <button class="chip"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></span></button>
+              <button class="chip is-active"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg></span></button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span class="k">언어</span>
+            <div class="chips">
+              <button class="chip">EN</button>
+              <button class="chip is-active">KR</button>
+            </div>
+          </div>
+        </div>
+      </nav></div></div>
+    </div>
+  </section>
+
+  <!-- ========================= TOOLTIP ========================= -->
+  <section id="tooltip">
+    <h2>Tooltip</h2>
+    <div class="states"><span class="chip">data-tip</span><span class="chip">pos: top / bottom / left / right</span><span class="chip">CSS only</span></div>
+    <p class="desc">설명을 붙일 요소에 <b>[data-tip]</b> + 선택 <b>[data-tip-pos]</b>. 호버하면 말풍선. JS 불필요. 버튼에 마우스를 올려보세요.</p>
+    <div class="tipwrap">
+      <button class="tbtn" data-tip="열 숨기기" data-tip-pos="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61M2 2l20 20"/></svg></button>
+      <button class="tbtn" data-tip="오름차순 정렬" data-tip-pos="bottom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15L12 20L17 15M7 9L12 4L17 9"/></svg></button>
+      <button class="tbtn" data-tip="적중률 임계값을 설정합니다" data-tip-pos="right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3M12 19H3M14 3V7M16 17V21M21 12H12M21 19H16M21 5H14M8 10V14M8 12H3"/></svg></button>
+      <button class="tbtn" data-tip="정보" data-tip-pos="left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V12M12 8H12.01M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"/></svg></button>
+    </div>
+  </section>
+
+  <h2 class="layer">Feature · Deepflow</h2>
+
+  <!-- ========================= LAYOUT ========================= -->
+  <section id="layout">
+    <h2>Layout 셸</h2>
+    <div class="states"><span class="chip">.app-shell</span><span class="chip">.grid-12</span><span class="chip">.layout--right (콘텐츠+우측패널240)</span></div>
+    <p class="desc">GNB + 메인(상단바 · 12컬럼 그리드 · 선택형 우측 패널). 반응형: XLarge≥1920 · Large 1024–1919 · Medium 768–1023 · Small ≤767. Large 미만에서 우측 패널은 아래로 스택.</p>
+    <div class="lo">
+      <div class="nav"></div>
+      <div class="body">
+        <div class="top"></div>
+        <div class="cols">
+          <div class="content">
+            <div class="lbl" style="grid-column:1/-1">12-column content grid</div>
+            <span style="grid-column:span 4;height:40px"></span><span style="grid-column:span 4;height:40px"></span><span style="grid-column:span 4;height:40px"></span>
+            <span style="grid-column:span 6;height:60px"></span><span style="grid-column:span 6;height:60px"></span>
+          </div>
+          <div class="right"><div class="lbl">우측 패널 240</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================= CATEGORY PANEL ========================= -->
+  <section id="category">
+    <h2>Category Panel</h2>
+    <div class="states"><span class="chip">Open(드릴다운)</span><span class="chip">Expanded(대·중·소)</span><span class="chip">Closed</span><span class="chip">node: default / hover / active</span></div>
+    <p class="desc">좌측 분류 탐색. <b>Open</b> 단일컬럼 드릴다운 / <b>Expanded</b> 대·중·소 멀티컬럼 / <b>Closed</b> 숨김(테이블 라벨바에 열기버튼). 클릭해 동작 확인.</p>
+    <div class="toolbar">
+      <button onclick="CP.setView('open')">Open</button>
+      <button onclick="CP.setView('expanded')">Expanded</button>
+      <button onclick="CP.setView('closed')">Closed</button>
+    </div>
+    <div class="stage stage--panel">
+      <aside class="catpanel" id="catpanel"></aside>
+      <div id="closedHost" style="display:none;align-items:center;gap:8px;padding:0 16px;color:var(--color-label-neutral);font-size:13px">
+        <button class="dt-ticon" title="카테고리 패널 열기" onclick="CP.setView('open')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/></svg></button>
+        <span>패널 닫힘 — 데이터테이블 라벨바에 이 버튼(.dt-ticon)이 노출됨</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================= DATA TABLE ========================= -->
+  <section id="table">
+    <h2>Data Table</h2>
+    <div class="states"><span class="chip">헤더 전체선택 체크박스</span><span class="chip">정렬 / 숨김 / 임계값(호버)</span><span class="chip">좌측 고정열</span><span class="chip">리사이즈</span><span class="chip">행 hover / selected</span><span class="chip">임계값 초과 = negative</span></div>
+    <p class="desc"><b>최상단 체크박스 = 전체 선택</b>(다시 누르면 해제, 일부만 선택 시 중간상태 −). 헤더 호버 시 정렬·숨김·임계값 노출. 좌측 체크·즐겨찾기·SKU·상태는 가로 스크롤 시 고정. 적중률/vs AI가 임계값을 벗어나면 <b style="color:var(--color-status-negative)">negative 색</b>.</p>
+    <div class="stage stage--table"><div class="tablescroll" id="tablescroll"><div class="ttable" id="mount"></div></div></div>
+  </section>
+
+</main>
+
+<script>
+/* ====================== Category Panel ====================== */
+const CP=(function(){
+  const S={
+    CHEVR:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18L15 12L9 6"/></svg>',
+    MOVEDIAG:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 19H5M5 19V13M5 19L19 5M13 5H19M19 5V11"/></svg>',
+    ARRLEFT:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V5M13 6L7 12M7 12L13 18M7 12H21"/></svg>',
+    X:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6L18 18"/></svg>',
+    BACK:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19L5 12M5 12L12 5M5 12H19"/></svg>'
+  };
+  const CATS=[
+    {label:'냉동과일',count:10,children:[
+      {label:'베리류',count:4,children:[{label:'블루베리',count:2},{label:'라즈베리',count:1},{label:'딸기',count:1}]},
+      {label:'열대과일',count:4,children:[{label:'망고',count:2},{label:'파인애플',count:2}]},
+      {label:'기타',count:2}]},
+    {label:'건조과일',count:8,children:[
+      {label:'견과 믹스',count:5,children:[{label:'아몬드',count:3},{label:'캐슈',count:2}]},
+      {label:'건베리',count:3}]},
+    {label:'냉동채소',count:10,children:[{label:'엽채류',count:6},{label:'근채류',count:4}]},
+    {label:'냉동베이커리',count:8},{label:'유제품',count:8}
+  ];
+  const ROOT={label:'카테고리',count:44,children:CATS};
+  const state={view:'open',path:[],sel:'all',m:{l1:0,l2:0}};
+  const nodeAt=p=>{let n=ROOT;p.forEach(i=>n=n.children[i]);return n;};
+  function colsHtml(){
+    const c1=CATS,c2=(c1[state.m.l1].children||[]),c3=(c2[state.m.l2]&&c2[state.m.l2].children||[]);
+    const col=(items,lvl,sel)=>`<div class="catcol">`+items.map((it,i)=>
+      `<div class="catcell${sel===i?' active':''}" data-lvl="${lvl}" data-i="${i}"><span class="catlabel">${it.label}</span><span class="r">${it.count}${(lvl<3&&it.children)?`<span class="chev ico">${S.CHEVR}</span>`:''}</span></div>`).join('')+`</div>`;
+    return `<div class="catcols">${col(c1,1,state.m.l1)}${col(c2,2,state.m.l2)}${col(c3,3,null)}</div>`;
+  }
+  function render(){
+    const panel=document.getElementById('catpanel');
+    document.getElementById('closedHost').style.display=(state.view==='closed')?'flex':'none';
+    panel.classList.toggle('expanded',state.view==='expanded');
+    panel.classList.toggle('closed',state.view==='closed');
+    if(state.view==='closed'){panel.innerHTML='';return;}
+    const expanded=state.view==='expanded';
+    const actions=expanded
+      ? `<button class="iconbtn" id="cCollapse" title="1단계로 축소">${S.ARRLEFT}</button><span class="cat-vdiv"></span><button class="iconbtn" id="cClose" title="패널 닫기">${S.X}</button>`
+      : `<button class="iconbtn" id="cExpand" title="전체 펼치기">${S.MOVEDIAG}</button><span class="cat-vdiv"></span><button class="iconbtn" id="cClose" title="패널 닫기">${S.X}</button>`;
+    let body,title,back='';
+    if(expanded){title='카테고리 전체';body=colsHtml();}
+    else{
+      const node=nodeAt(state.path);
+      title=state.path.length?node.label:'카테고리';
+      back=state.path.length?`<button class="iconbtn" id="cBack" title="상위로">${S.BACK}</button>`:'';
+      let list=`<div class="catnode${state.sel==='all'?' active':''}" data-sel="all"><span class="catlabel">전체</span><span class="r">${node.count}</span></div>`;
+      (node.children||[]).forEach((ch,i)=>{const has=ch.children&&ch.children.length;
+        list+=`<div class="catnode${state.sel===i?' active':''}" data-sel="${i}" data-has="${has?1:0}"><span class="catlabel">${ch.label}</span><span class="r">${ch.count}${has?`<span class="chev ico">${S.CHEVR}</span>`:''}</span></div>`;});
+      body=`<div class="catlist t-body-2-normal-regular">${list}</div>`;
+    }
+    panel.innerHTML=`<div class="cathead"><div class="lead">${back}<span class="t t-body-1-normal-medium">${title}</span></div><div class="cat-actions">${actions}</div></div>${body}`;
+    const on=(id,fn)=>{const e=document.getElementById(id);if(e)e.onclick=fn;};
+    on('cClose',()=>setView('closed'));on('cExpand',()=>setView('expanded'));
+    on('cCollapse',()=>{state.path=[];state.sel='all';setView('open');});
+    on('cBack',()=>{state.path.pop();state.sel='all';render();});
+    panel.querySelectorAll('.catnode[data-sel]').forEach(n=>n.onclick=()=>{
+      const sel=n.dataset.sel;
+      if(sel==='all'){state.sel='all';}
+      else{const i=+sel;if(n.dataset.has==='1'){state.path.push(i);state.sel='all';}else{state.sel=i;}}
+      render();});
+    panel.querySelectorAll('.catcell').forEach(n=>n.onclick=()=>{
+      const lvl=+n.dataset.lvl,i=+n.dataset.i;
+      if(lvl===1){state.m={l1:i,l2:0};}else if(lvl===2){state.m.l2=i;}render();});
+  }
+  function setView(v){state.view=v;render();}
+  render();
+  return {setView};
+})();
+
+/* ====================== Data Table ====================== */
+(function(){
+  const S={
+    UP:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15L12 9L6 15"/></svg>',
+    DOWN:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9L12 15L18 9"/></svg>',
+    SORT:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"><path d="M7 15L12 20L17 15M7 9L12 4L17 9"/></svg>',
+    EYE:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.7 5.1A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a13 13 0 0 1-1.7 2.7M6.6 6.6A13 13 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6M2 2l20 20M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+    SLIDERS:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3M12 19H3M14 3V7M16 17V21M21 12H12M21 19H16M21 5H14M8 10V14M8 12H3"/></svg>',
+    CHECK:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17L4 12"/></svg>',
+    STAR:on=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.9 21l1.2-6.8-5-4.9 6.9-1z"/></svg>`,
+    over:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.8 2.2a2 2 0 0 0-1.6 0L2.6 6.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0l8.6-3.9a1 1 0 0 0 0-1.8Z"/><path d="m22 17.6-9.2 4.2a2 2 0 0 1-1.6 0L2 17.6"/></svg>',
+    bias:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3V19M5 3L2 6M5 3L8 6M5 19H21M5 19L11 13M21 19L18 16M21 19L18 22"/></svg>'
+  };
+  const TAG={over:{cls:'tag--over',ic:S.over,label:'과잉'},bias:{cls:'tag--bias',ic:S.bias,label:'편향'}};
+  const TH={hitLo:80,hitHi:120,aivs:15};
+  const COLS=[
+    {key:'chk',w:44,frozen:1},{key:'star',w:40,frozen:1},
+    {key:'sku',flex:1,min:200,max:300,label:'SKU 코드/명',frozen:1,align:'left'},
+    {key:'status',w:100,label:'상태',frozen:1},
+    {key:'accuracy',w:92,label:'정확도',sort:1,hide:1},
+    {key:'hit',w:96,label:'적중률',sort:1,hide:1,cfg:'hit'},
+    {key:'chart',w:150,label:'미니 차트',hide:1},
+    {key:'avg6m',w:100,label:'6개월 평균',hide:1},
+    {key:'avg3m',w:100,label:'3개월 평균',hide:1,pairl:1},
+    {key:'aivs',w:124,label:'vs AI (3M 대비)',cfg:'aivs'},
+    {key:'m1',w:100,label:'4월',sort:1,base:1},{key:'m2',w:100,label:'5월',sort:1},
+    {key:'m3',w:100,label:'6월',sort:1},{key:'m4',w:100,label:'7월',sort:1}
+  ];
+  // 더미 30행 — 상태/임계값 초과/적중률 N/A 등 다양한 케이스 포함
+  const PFX=['BB','RB','SB','MG','PA','AP','PC','CB','AM','CS','GP','SP','CN','BD','PT','CR','BR','CD','MZ','YG','KL','SQ','SH','SL','CK','MP','UD','TT','HB','VG'];
+  const NM=['블루베리 IQF','라즈베리 IQF','딸기 슬라이스','망고 청크','파인애플 청크','사과 슬라이스','복숭아 슬라이스','크랜베리 건조','아몬드 슬라이스','캐슈넛','완두콩','시금치','스위트콘','식빵 도우','감자 웨지','당근 다이스','브로콜리','체다 슬라이스','모짜렐라','요거트 베이스','케일','단호박 큐브','흰다리새우','연어 필렛','닭가슴살','만두피','우동 사리','떡볶이 떡','허브 믹스','믹스베리'];
+  const DATA=Array.from({length:30},(_,i)=>{
+    const acc=55+((i*7)%44),a3=60+((i*23)%180),cov=(i*13)%90,bias=((i*17)%60)-30;
+    const statuses=[]; if(cov>=60)statuses.push('over'); if(Math.abs(bias)>=20)statuses.push('bias');
+    const hit=acc<60?null:75+((i*11)%60), aivs=Math.round(((i*13)%40-15)*10)/10;
+    const s=Array.from({length:6},(_,k)=>Math.round(a3*(0.9+0.03*k)));
+    return {code:PFX[i]+'-'+String(101+(i%5)),name:NM[i]+' '+(i%2?'5kg':'1kg'),star:i%7===0?1:0,statuses,accuracy:acc,hit,avg6m:a3-((i*3)%14),avg3m:a3,aivs,s};
+  });
+  const st={sortKey:'code',sortDir:'asc',hidden:new Set(),colW:{},sel:new Set()};
+  const cols=()=>COLS.filter(c=>!st.hidden.has(c.key)).map(c=>({...c,w0:c.w,w:st.colW[c.key]||c.w}));
+  const jc=c=>c.align==='left'?'justify-content:flex-start':'justify-content:center';   /* align:'left'(SKU 코드/명)만 왼쪽, 그 외 가운데 */
+  // 리사이즈로 기본 폭보다 넓어진 만큼은 오른쪽 패딩으로 흡수 → 콘텐츠는 기본 폭 중앙에 고정(왼쪽 고정·오른쪽만 확장)
+  const padR=c=>(c.align!=='left'&&!c.flex&&c.w0&&c.w>c.w0)?`;padding-right:calc(var(--space-3) + ${c.w-c.w0}px)`:'';
+  const colStyle=c=>c.flex?`flex:1 1 ${c.min}px;min-width:${c.min}px;max-width:${c.max}px;${jc(c)}`
+                        :`width:${c.w}px;min-width:${c.w}px;max-width:${c.w}px;${jc(c)}${padR(c)}`;
+  const classifyHit=h=>h==null?'na':(h<TH.hitLo||h>TH.hitHi?'bad':'ok');
+  function spark(s){const W=120,H=30,mn=Math.min(...s),mx=Math.max(...s),sx=i=>i*(W/(s.length-1)),sy=v=>H-2-((v-mn)/((mx-mn)||1))*(H-4);
+    const pts=s.map((v,i)=>`${sx(i).toFixed(0)},${sy(v).toFixed(0)}`).join(' ');
+    return `<svg width="${W}" height="${H}"><polyline points="${pts}" fill="none" style="stroke:var(--color-role-actual)" stroke-width="1.3" stroke-linejoin="round"/></svg>`;}
+  // 헤더 전체선택 상태: 0=없음 / all=전부 / some=일부(중간)
+  function allState(){const n=st.sel.size,t=DATA.length;return n===0?'none':(n>=t?'all':'some');}
+  function headInner(c){
+    if(c.key==='chk'){const a=allState();return `<span class="cbox ${a==='all'?'on':a==='some'?'indet':''}" data-all title="전체 선택"><span class="ico">${S.CHECK}</span></span>`;}
+    if(c.key==='star')return '';
+    const active=st.sortKey===c.key?st.sortDir:null;
+    let h=`<span class="th-label">${c.label||''}</span>`;
+    if(active)h+=`<span class="th-sortind">${active==='asc'?S.UP:S.DOWN}</span>`;
+    let ic='';
+    if(c.sort)ic+=`<button class="th-ico th-sort${active?' on':''}" data-sort="${c.key}" data-tip="${active==='asc'?'내림차순':'오름차순'} 정렬" data-tip-pos="bottom">${active==='asc'?S.UP:active==='desc'?S.DOWN:S.SORT}</button>`;
+    if(c.hide)ic+=`<button class="th-ico th-hide" data-hide="${c.key}" data-tip="열 숨기기" data-tip-pos="bottom">${S.EYE}</button>`;
+    if(ic)h+=`<span class="th-icons">${ic}</span>`;
+    if(c.cfg)h+=`<button class="th-ico th-cfg" data-cfg="${c.cfg}" data-tip="${c.cfg==='hit'?'적중률 임계값':'vs AI 임계값'} 설정" data-tip-pos="bottom">${S.SLIDERS}</button>`;
+    if(c.key!=='chk'&&c.key!=='star')h+=`<span class="th-rz" data-rz="${c.key}"></span>`;
+    return h;
+  }
+  function cellInner(c,r){
+    switch(c.key){
+      case 'chk':return `<span class="cbox${st.sel.has(r.code)?' on':''}" data-code="${r.code}"><span class="ico">${S.CHECK}</span></span>`;
+      case 'star':return `<span class="star${r.star?' on':''}">${S.STAR(r.star)}</span>`;
+      case 'sku':return `<span class="skuinfo"><span class="code t-body-2-normal-medium">${r.code}</span><span class="name t-label-2-regular">${r.name}</span></span>`;
+      case 'status':return r.statuses.length?`<div class="tags">${r.statuses.map(k=>`<span class="tag ${TAG[k].cls} t-caption-1-medium"><span class="ico">${TAG[k].ic}</span>${TAG[k].label}</span>`).join('')}</div>`:'';
+      case 'accuracy':{const low=r.accuracy<60;return `<span class="num${low?' acc--low':''} t-body-2-normal-medium" style="font-variant-numeric:tabular-nums">${r.accuracy}%</span>`;}
+      case 'hit':{if(r.hit==null)return `<span class="hit hit--na t-body-2-normal-regular">–</span>`;const c2=classifyHit(r.hit);return `<span class="hit ${c2==='bad'?'hit--bad':'hit--ok'} t-body-2-normal-regular">${r.hit}%</span>`;}
+      case 'chart':return `<span class="spark">${spark(r.s)}</span>`;
+      case 'avg6m':return `<span class="num-dim t-body-2-normal-regular" style="font-variant-numeric:tabular-nums">${r.avg6m}</span>`;
+      case 'avg3m':return `<span class="num-dim t-body-2-normal-regular" style="font-variant-numeric:tabular-nums">${r.avg3m}</span>`;
+      case 'aivs':{const ex=Math.abs(r.aivs)>TH.aivs;return `<span class="aivs${ex?' exceed':''} t-body-2-normal-regular" style="align-items:center"><span class="v">${r.aivs>=0?'+':''}${r.aivs}%</span></span>`;}
+      default:return `<span class="${c.key==='m1'?'num':'num-dim'} t-body-2-normal-regular" style="font-variant-numeric:tabular-nums">${Math.round(r.avg6m*(1+(c.key.charCodeAt(1)-49)*0.05))}</span>`;
+    }
+  }
+  function sortData(d){const k=st.sortKey;if(k==='code')return d.sort((a,b)=>st.sortDir==='asc'?a.code.localeCompare(b.code):b.code.localeCompare(a.code));
+    return d.sort((a,b)=>{const av=a[k]??-1,bv=b[k]??-1;return st.sortDir==='asc'?av-bv:bv-av;});}
+  function render(){
+    const cs=cols();const cls=c=>`tc col-${c.key}${c.base?' col-base':''}${c.pairl?' col-pairl':''}`;
+    const hctl=c=>(c.sort||c.hide||c.cfg)?' th-has-ctl':'';
+    let html=`<div class="trow thead t-label-1-normal-regular">`+cs.map(c=>`<div class="${cls(c)}${hctl(c)}" data-col="${c.key}" style="${colStyle(c)}">${headInner(c)}</div>`).join('')+`</div>`;
+    sortData([...DATA]).forEach(r=>{html+=`<div class="trow tbody${st.sel.has(r.code)?' is-selected':''}" data-code="${r.code}">`+cs.map(c=>`<div class="${cls(c)}" data-col="${c.key}" style="${colStyle(c)}">${cellInner(c,r)}</div>`).join('')+`</div>`;});
+    document.getElementById('mount').innerHTML=html;bind();applyFrozen();
+  }
+  function applyFrozen(){
+    const head=document.querySelector('#mount .thead');if(!head)return;let left=0;
+    cols().filter(c=>c.frozen).forEach((c,i,arr)=>{
+      const h=head.querySelector(`.tc[data-col="${c.key}"]`);if(!h)return;
+      document.querySelectorAll(`#mount .tc[data-col="${c.key}"]`).forEach(el=>{el.style.left=left+'px';el.classList.add('is-frozen');el.classList.toggle('frozen-edge',i===arr.length-1);});
+      left+=h.getBoundingClientRect().width;});
+  }
+  function bind(){
+    document.querySelectorAll('[data-all]').forEach(b=>b.onclick=e=>{e.stopPropagation();
+      if(allState()==='all')st.sel.clear();else DATA.forEach(r=>st.sel.add(r.code));render();});
+    document.querySelectorAll('[data-sort]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.sort;
+      if(st.sortKey===k)st.sortDir=st.sortDir==='asc'?'desc':'asc';else{st.sortKey=k;st.sortDir='asc';}render();});
+    document.querySelectorAll('[data-hide]').forEach(b=>b.onclick=e=>{e.stopPropagation();st.hidden.add(b.dataset.hide);render();});
+    document.querySelectorAll('.cbox[data-code]').forEach(b=>b.onclick=e=>{e.stopPropagation();const c=b.dataset.code;
+      st.sel.has(c)?st.sel.delete(c):st.sel.add(c);render();});
+    document.querySelectorAll('.star').forEach(s=>s.onclick=e=>e.stopPropagation());
+    document.querySelectorAll('.th-rz').forEach(h=>h.onmousedown=e=>{e.preventDefault();e.stopPropagation();
+      const key=h.dataset.rz,cell=h.closest('.tc'),sx=e.clientX,sw=cell.getBoundingClientRect().width;h.classList.add('drag');
+      const isLeft=key==='sku', base=(COLS.find(c=>c.key===key)||{}).w||60;
+      const mv=ev=>{const w=Math.max(60,Math.round(sw+(ev.clientX-sx)));st.colW[key]=w;
+        const extra=(!isLeft&&w>base)?(w-base):0;   // 늘어난 폭은 오른쪽 패딩으로 → 콘텐츠 기본 폭 중앙에 고정
+        document.querySelectorAll(`#mount .tc.col-${key}`).forEach(c=>{c.style.width=c.style.minWidth=c.style.maxWidth=w+'px';
+          c.style.paddingRight=extra?`calc(var(--space-3) + ${extra}px)`:'';});applyFrozen();};
+      const up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);h.classList.remove('drag');render();};
+      document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);});
+  }
+  window.addEventListener('resize',applyFrozen);
+  render();
+})();
+
+/* ====================== Calendar 데모 그리드 (2026-06) ====================== */
+(function(){
+  const host=document.getElementById('calDemoGrid'); if(!host)return;
+  const WD=['일','월','화','수','목','금','토'];
+  const y=2026,m=5; const start=new Date(y,m,1).getDay(); const days=new Date(y,m+1,0).getDate(); const prev=new Date(y,m,0).getDate();
+  const sel=9, rangeEnd=13, today=18;   // 데모 상태
+  let h=WD.map(w=>`<div class="cal-wd">${w}</div>`).join('');
+  for(let i=0;i<start;i++)h+=`<button class="cal-day is-muted" disabled>${prev-start+1+i}</button>`;
+  for(let d=1;d<=days;d++){const cls=['cal-day'];
+    if(d===sel||d===rangeEnd)cls.push('is-selected'); else if(d>sel&&d<rangeEnd)cls.push('is-range'); else if(d===today)cls.push('is-today');
+    h+=`<button class="${cls.join(' ')}">${d}</button>`;}
+  const tail=(start+days)%7; if(tail)for(let i=1;i<=7-tail;i++)h+=`<button class="cal-day is-muted" disabled>${i}</button>`;
+  host.innerHTML=h;
+})();
+</script>
+</body>
+</html>

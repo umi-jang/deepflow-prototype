@@ -1,0 +1,70 @@
+/* =====================================================================
+   Layout 셸 — 반응형 그리드 + 앱 셸 (공통)
+   피그마: DDS / Grid (node 13:4)  — 화면(브레이크포인트) + 레이아웃(컬럼 그리드)
+   - 색·간격은 tokens.css 토큰 사용 (--space-* 원시 / --spacing-* 의미 기반 둘 다 사용 가능)
+   ===================================================================== */
+
+:root{
+  /* 브레이크포인트 (피그마 Grid 가이드) */
+  --bp-medium: 768px;   /* Medium: 768~1023 (태블릿/Compact) */
+  --bp-large: 1024px;   /* Large:  1024~1919 (데스크톱/Web) */
+  --bp-xlarge: 1920px;  /* XLarge: 1920~ (Web-XL) */
+
+  /* 그리드 마진/거터 (데스크톱 기준; 모바일은 미디어쿼리에서 축소) */
+  --layout-margin: 24px;   /* Margin (Web/Web-XL/Compact) */
+  --layout-gutter: 20px;   /* Gutter */
+  --grid-cols: 12;
+
+  /* 사이드바(GNB) 폭 — 피그마 Side Navigation 컴포넌트 기준 */
+  --nav-expand: 240px;
+  --nav-fold: 80px;        /* Side Navigation 컴포넌트 기준 (레이아웃 가이드의 64px보다 컴포넌트 값을 채택) */
+  --panel-right: 240px;    /* 우측 디테일/필터 패널 */
+
+  /* 컴포넌트 min/max-width 기본값 (컨테이너 내 텍스트 평균치 기준 초안 — 사용자가 조정) */
+  --comp-min-w: 200px;
+  --comp-max-w: 480px;
+}
+
+/* ===== 앱 셸: GNB + 콘텐츠 ===== */
+.app-shell{display:flex;min-height:100vh;background:var(--color-background-normal-alternative)}
+.app-shell__nav{flex:0 0 auto}                 /* 여기에 .gnb(gnb.html) 삽입 */
+.app-shell__main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;overflow:auto}
+
+/* 콘텐츠 컨테이너: 좌우 마진 = layout-margin */
+.content{padding:var(--layout-margin);display:flex;flex-direction:column;gap:var(--space-6)}
+
+/* ===== 컬럼 그리드 (12col, gap=gutter) ===== */
+.grid-12{display:grid;grid-template-columns:repeat(var(--grid-cols),minmax(0,1fr));gap:var(--layout-gutter)}
+/* span 유틸 */
+.col-1{grid-column:span 1}.col-2{grid-column:span 2}.col-3{grid-column:span 3}
+.col-4{grid-column:span 4}.col-5{grid-column:span 5}.col-6{grid-column:span 6}
+.col-7{grid-column:span 7}.col-8{grid-column:span 8}.col-9{grid-column:span 9}
+.col-10{grid-column:span 10}.col-11{grid-column:span 11}.col-12{grid-column:span 12}
+
+/* ===== 패널 패턴 (피그마 Layout: Left / Right / Left+Right) ===== */
+/* Left panel = GNB + 콘텐츠 (기본). Right panel = 콘텐츠 + 우측 패널. */
+.layout--right{display:grid;grid-template-columns:minmax(0,1fr) var(--panel-right);gap:var(--layout-gutter)}
+.layout--left-right{display:grid;grid-template-columns:minmax(0,1fr) var(--panel-right);gap:var(--layout-gutter)}
+.panel-right{position:sticky;top:0;align-self:start}
+
+/* ===== 컴포넌트 min/max-width 규칙 =====
+   콘텐츠 컴포넌트(카드/패널/셀 등)는 컨테이너 내 텍스트 평균치를 기준으로
+   min/max-width를 갖는다. 아래 .comp 가 기본 틀; 컴포넌트별로 변수만 덮어쓴다.
+   예: <div class="comp" style="--comp-min-w:280px;--comp-max-w:560px"> ... </div> */
+.comp{min-width:var(--comp-min-w);max-width:var(--comp-max-w);width:100%}
+
+/* ===== 반응형 ===== */
+/* Large 이하(1024 미만): 우측 패널은 아래로 스택, 그리드 8col 느낌으로 축소 */
+@media (max-width: 1023.98px){
+  :root{--grid-cols:8}
+  .layout--right,.layout--left-right{grid-template-columns:minmax(0,1fr)}
+  .panel-right{position:static}
+}
+/* Medium 이하(768 미만 = Small/모바일): 마진/거터 축소, GNB는 접힘/오버레이, 그리드 4col */
+@media (max-width: 767.98px){
+  :root{--layout-margin:20px;--layout-gutter:16px;--grid-cols:4}
+  /* 모바일에서 GNB는 기본 숨김(오버레이 토글) — 프로토타입에서 .is-open 으로 노출 */
+  .app-shell{flex-direction:column}
+  .app-shell__nav{position:fixed;left:0;top:0;height:100vh;z-index:50;transform:translateX(-100%);transition:transform .2s}
+  .app-shell__nav.is-open{transform:none}
+}

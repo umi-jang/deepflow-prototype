@@ -1,0 +1,13 @@
+/* =====================================================================
+   Switch — 글로벌 DDS (Figma: Inputs/Switch 703:638, Switch Field 699:491)
+   Active On/Off × Disabled. 트랙 40×24, knob 20. 토큰만.
+   ===================================================================== */
+.switch{position:relative;width:40px;height:24px;flex:0 0 auto;border:none;padding:0;cursor:pointer;
+        border-radius:var(--radius-max);background:var(--color-interaction-inactive,#c6c8cd);transition:background .2s cubic-bezier(.4,0,.2,1)}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+               background:var(--color-static-white);box-shadow:var(--shadow-xs);transition:transform .2s cubic-bezier(.4,0,.2,1)}
+.switch.is-on{background:var(--color-accent-blue)}
+.switch.is-on::after{transform:translateX(16px)}
+.switch:disabled,.switch.is-disabled{opacity:.4;cursor:not-allowed}
+/* 라벨 포함 필드 */
+.switch-field{display:inline-flex;align-items:center;gap:var(--space-2);color:var(--color-label-normal);font-size:14px}

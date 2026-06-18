@@ -1,0 +1,20 @@
+/* =====================================================================
+   Select — 글로벌 DDS (Figma: Select 1034:1192, Select Field 699:390)
+   트리거: Has Label F/T × State Default / Nothing(placeholder) / Inactive(disabled)
+   옵션 리스트는 menu.css(.menu) 재사용. ⚠ 프로토타입 .select/.topsel 과 충돌 피하려 .select-dds.
+   ===================================================================== */
+.select-dds{display:inline-flex;align-items:center;justify-content:space-between;gap:var(--space-2);
+            height:40px;min-width:120px;padding:0 var(--space-3);border:1px solid var(--color-line-normal-normal);
+            border-radius:var(--radius-8);background:var(--color-background-elevated-normal);color:var(--color-label-normal);
+            font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.select-dds .chev{width:16px;height:16px;flex:0 0 auto;color:var(--color-label-alternative)}
+.select-dds:hover{background:var(--color-interaction-hover)}
+.select-dds.is-open,.select-dds:focus{border-color:var(--color-accent-blue);outline:none}
+.select-dds.is-placeholder{color:var(--color-label-assistive)}            /* State=Nothing */
+.select-dds.is-inactive,.select-dds:disabled{background:var(--color-interaction-disable);
+            color:var(--color-label-disable);cursor:not-allowed}            /* State=Inactive */
+/* Has Label=True */
+.select-field{display:inline-flex;flex-direction:column;gap:var(--space-half-2)}
+.select-field .lbl{font-size:13px;color:var(--color-label-neutral)}
+.select-field.is-error .select-dds{border-color:var(--color-status-negative)}
+.select-field .err{font-size:12px;color:var(--color-status-negative)}

@@ -1,0 +1,79 @@
+/* =====================================================================
+   Tooltip — 정보/버튼 호버 시 기능을 설명하는 말풍선 (공통 컴포넌트)
+   사용법: 설명을 붙일 요소에 [data-tip="설명 텍스트"] 추가.
+     <button data-tip="열 숨기기">…</button>
+   옵션:
+     [data-tip-pos="top|bottom|left|right"]  방향 (기본 top)
+   색·간격·타이포·그림자는 tokens.css 토큰만 사용. JS 불필요(CSS only).
+   ===================================================================== */
+
+[data-tip]{position:relative}
+
+/* 말풍선 본체 */
+[data-tip]::after{
+  content:attr(data-tip);
+  position:absolute;
+  z-index:200;
+  /* 타이포: caption-1-regular 근사 */
+  font-family:Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  font-size:12px;line-height:1.4;font-weight:400;letter-spacing:normal;white-space:nowrap;
+  color:var(--color-inverse-label);
+  background:var(--color-static-darkgray);
+  padding:var(--space-half-2) var(--space-2);
+  border-radius:var(--radius-6);
+  box-shadow:var(--shadow-md);
+  pointer-events:none;
+  opacity:0;transform:translateY(2px);
+  transition:opacity .12s ease,transform .12s ease;
+}
+/* 꼬리(삼각형) */
+[data-tip]::before{
+  content:"";
+  position:absolute;
+  z-index:200;
+  width:6px;height:6px;
+  background:var(--color-static-darkgray);
+  transform:rotate(45deg) scale(0);
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .12s ease,transform .12s ease;
+}
+
+[data-tip]:hover::after,[data-tip]:hover::before{opacity:1}
+
+/* ===== 방향: top (기본) ===== */
+[data-tip]::after,[data-tip][data-tip-pos="top"]::after{
+  left:50%;bottom:calc(100% + 8px);transform:translateX(-50%) translateY(2px);
+}
+[data-tip]:hover::after,[data-tip][data-tip-pos="top"]:hover::after{transform:translateX(-50%) translateY(0)}
+[data-tip]::before,[data-tip][data-tip-pos="top"]::before{
+  left:50%;bottom:calc(100% + 5px);margin-left:-3px;
+}
+[data-tip]:hover::before,[data-tip][data-tip-pos="top"]:hover::before{transform:rotate(45deg) scale(1)}
+
+/* ===== 방향: bottom ===== */
+[data-tip][data-tip-pos="bottom"]::after{
+  bottom:auto;top:calc(100% + 8px);transform:translateX(-50%) translateY(-2px);
+}
+[data-tip][data-tip-pos="bottom"]:hover::after{transform:translateX(-50%) translateY(0)}
+[data-tip][data-tip-pos="bottom"]::before{
+  bottom:auto;top:calc(100% + 5px);
+}
+
+/* ===== 방향: right ===== */
+[data-tip][data-tip-pos="right"]::after{
+  left:calc(100% + 8px);bottom:auto;top:50%;transform:translateY(-50%) translateX(-2px);
+}
+[data-tip][data-tip-pos="right"]:hover::after{transform:translateY(-50%) translateX(0)}
+[data-tip][data-tip-pos="right"]::before{
+  left:calc(100% + 5px);bottom:auto;top:50%;margin-left:0;margin-top:-3px;
+}
+
+/* ===== 방향: left ===== */
+[data-tip][data-tip-pos="left"]::after{
+  left:auto;right:calc(100% + 8px);bottom:auto;top:50%;transform:translateY(-50%) translateX(2px);
+}
+[data-tip][data-tip-pos="left"]:hover::after{transform:translateY(-50%) translateX(0)}
+[data-tip][data-tip-pos="left"]::before{
+  left:auto;right:calc(100% + 5px);bottom:auto;top:50%;margin-top:-3px;
+}

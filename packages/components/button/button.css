@@ -1,0 +1,62 @@
+/* =====================================================================
+   Button — 글로벌 DDS 버튼 (Figma: [DDS] / Button)
+   피그마 노드: Button/Basic 697:707 · Button/Accent 697:893 · Button/Danger 696:407 · Button/Icon 696:354
+   색·간격·radius·타이포는 tokens.css 토큰만. 화면(프로토타입)이 이 파일을 link 해서 재사용.
+
+   ── 구성 ────────────────────────────────────────────────────
+     .btn  +  variant(.btn--primary/-secondary/-line/-subtle/-accent/-danger)
+           +  size(.btn--lg/-md/-sm)
+     상태: default / :hover / :disabled(또는 .is-disabled)  — 쇼케이스용 강제표시 .is-hover 제공
+   ── DDS 스펙(Basic) ─────────────────────────────────────────
+     Size   높이  padding(상하/좌우)  radius  텍스트            아이콘
+     Large   48    12 / 12            10      Body-1(16/1.5)    20
+     Medium  36     8 / 12             8      Label-1(14/1.43)  18
+     Small   24     4 / 8              6      Caption-1(12)     16
+     Variant 배경/보더/텍스트
+     Primary    primary-normal / 동일 / inverse-label
+     Secondary  primary-alternative / 투명→hover line-neutral / label-normal  (hover: interaction-hover)
+     Line       투명 / line-normal-normal / label-normal                       (hover: interaction-hover + line-neutral)
+     Subtle     투명 / 없음 / label-normal                                     (hover: line-normal-normal 보더)
+     Accent     accent-blue / 동일 / static-white            (DDS Button/Accent)
+     Danger     status-negative / 동일 / static-white         (DDS Button/Danger)
+     Disabled(공통)  interaction-disable / line-neutral / label-disable
+   ===================================================================== */
+
+.btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;cursor:pointer;
+     border:1px solid transparent;font-family:inherit;font-weight:400;letter-spacing:normal;text-decoration:none;
+     transition:background .15s,border-color .15s,opacity .15s,color .15s}
+.btn .ico{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center}
+
+/* ── 사이즈 ── */
+.btn--lg{height:48px;padding:0 var(--space-3);gap:var(--space-2);border-radius:var(--radius-10);font-size:16px;line-height:1.5}
+.btn--md{height:36px;padding:0 var(--space-3);gap:var(--space-2);border-radius:var(--radius-8);font-size:14px;line-height:1.43}
+.btn--sm{height:24px;padding:0 var(--space-2);gap:var(--space-1);border-radius:var(--radius-6);font-size:12px;line-height:1.33}
+.btn--lg .ico svg{width:20px;height:20px}
+.btn--md .ico svg{width:18px;height:18px}
+.btn--sm .ico svg{width:16px;height:16px}
+
+/* ── Variant: Primary (solid dark) — DDS상 Default=Hover (hover 색 변화 없음) ── */
+.btn--primary{background:var(--color-primary-normal);border-color:var(--color-primary-normal);color:var(--color-inverse-label)}
+
+/* ── Variant: Secondary (회색 채움) ── */
+.btn--secondary{background:var(--color-primary-alternative);color:var(--color-label-normal)}
+.btn--secondary:hover:not(:disabled):not(.is-disabled),.btn--secondary.is-hover{background:var(--color-interaction-hover);border-color:var(--color-line-normal-neutral)}
+
+/* ── Variant: Line (보더) ── */
+.btn--line{background:transparent;border-color:var(--color-line-normal-normal);color:var(--color-label-normal)}
+.btn--line:hover:not(:disabled):not(.is-disabled),.btn--line.is-hover{background:var(--color-interaction-hover);border-color:var(--color-line-normal-neutral)}
+
+/* ── Variant: Subtle (텍스트만) ── */
+.btn--subtle{background:transparent;color:var(--color-label-normal)}
+.btn--subtle:hover:not(:disabled):not(.is-disabled),.btn--subtle.is-hover{border-color:var(--color-line-normal-normal)}
+
+/* ── Variant: Accent (브랜드 블루) — DDS상 Default=Hover (색 변화 없음) ── */
+.btn--accent{background:var(--color-accent-blue);border-color:var(--color-accent-blue);color:var(--color-static-white)}
+
+/* ── Variant: Danger (부정) — hover = DDS Red/60 #b91c1c(더 진한 빨강, atomic 토큰 미export) ── */
+.btn--danger{background:var(--color-status-negative);border-color:var(--color-status-negative);color:var(--color-static-white)}
+.btn--danger:hover:not(:disabled):not(.is-disabled),.btn--danger.is-hover{background:#b91c1c;border-color:#b91c1c}
+
+/* ── 공통 Disabled (variant보다 우선) ── */
+.btn:disabled,.btn.is-disabled{cursor:not-allowed;opacity:1;
+  background:var(--color-interaction-disable);border-color:var(--color-line-normal-neutral);color:var(--color-label-disable)}

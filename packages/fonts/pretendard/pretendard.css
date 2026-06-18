@@ -1,0 +1,5 @@
+/* Pretendard — 제품 기본 폰트 (static OTF). 우리가 쓰는 weight만 선언. */
+@font-face { font-family:'Pretendard'; font-weight:400; font-style:normal; font-display:swap; src:url('./Pretendard-Regular.otf')  format('opentype'); }
+@font-face { font-family:'Pretendard'; font-weight:500; font-style:normal; font-display:swap; src:url('./Pretendard-Medium.otf')   format('opentype'); }
+@font-face { font-family:'Pretendard'; font-weight:600; font-style:normal; font-display:swap; src:url('./Pretendard-SemiBold.otf') format('opentype'); }
+@font-face { font-family:'Pretendard'; font-weight:700; font-style:normal; font-display:swap; src:url('./Pretendard-Bold.otf')     format('opentype'); }

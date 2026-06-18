@@ -1,0 +1,30 @@
+/* =====================================================================
+   Calendar — 글로벌 DDS (Figma: Calendar 698:1190 / Calendar Button 698:382)
+   헤더: ‹ [월 select] [년 select] › · 요일행 · 날짜 그리드
+   Day(Calendar Button) 상태: Default / Hover / Selected(dark) / Range(fill) / Today / Disabled / Hidden
+   토큰만. (S&OP 마감일 등 기능 화면이 이 파일을 link 해 사용)
+   ===================================================================== */
+.cal{width:300px;border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-12);
+     padding:var(--space-4);background:var(--color-background-elevated-normal)}
+.cal-h{display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-3)}
+.cal-nav{width:28px;height:28px;flex:0 0 auto;border:none;background:transparent;border-radius:var(--radius-6);
+         display:grid;place-items:center;color:var(--color-label-neutral);cursor:pointer}
+.cal-nav:hover{background:var(--color-interaction-hover);color:var(--color-label-normal)}
+.cal-nav svg{width:18px;height:18px}
+.cal-sels{flex:1;display:flex;gap:var(--space-1)}
+.cal-sel{flex:1;height:32px;padding:0 var(--space-2);border:1px solid var(--color-line-normal-normal);border-radius:var(--radius-6);
+         background:var(--color-background-elevated-normal);color:var(--color-label-normal);font:inherit;font-size:13px;cursor:pointer;
+         -webkit-appearance:none;appearance:none;
+         background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none'><path d='M6 9l6 6 6-6' stroke='%2347484f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+         background-repeat:no-repeat;background-position:right 6px center;padding-right:22px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-wd{height:28px;display:grid;place-items:center;color:var(--color-label-assistive);font-size:12px}
+.cal-day{height:36px;border:none;background:transparent;border-radius:var(--radius-8);cursor:pointer;
+         color:var(--color-label-normal);font:inherit;font-size:14px;font-variant-numeric:tabular-nums;letter-spacing:normal}
+.cal-day:hover{background:var(--color-interaction-hover)}
+.cal-day.is-muted{color:var(--color-label-disable)}
+.cal-day.is-today{box-shadow:inset 0 0 0 1px var(--color-line-solid-normal);font-weight:700}
+.cal-day.is-range{background:var(--color-fill-normal);border-radius:0}
+.cal-day.is-selected{background:var(--color-primary-normal);color:var(--color-inverse-label);font-weight:600}
+.cal-day.is-selected:hover{background:var(--color-primary-normal)}
+.cal-day:disabled{color:var(--color-label-disable);cursor:not-allowed;background:transparent}

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deepflow 프로토타입</title>
+<link rel="stylesheet" href="./packages/design-system/tokens.css">
+<link rel="stylesheet" href="./packages/design-system/typography.css">
+<link rel="stylesheet" href="./packages/fonts/pretendard/pretendard.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Pretendard,sans-serif;background:var(--color-background-normal-alternative);
+       color:var(--color-label-normal);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:var(--space-6)}
+  .wrap{width:100%;max-width:720px}
+  .head{margin-bottom:var(--space-9)}
+  .head .logo{height:30px;margin-bottom:var(--space-5)}
+  .head p{color:var(--color-label-neutral);margin:var(--space-2) 0 0}
+  .cards{display:flex;flex-direction:column;gap:var(--space-4)}
+  .card{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);text-decoration:none;
+        background:var(--color-background-elevated-normal);border:1px solid var(--color-line-normal-normal);
+        border-radius:var(--radius-12);padding:var(--space-6);transition:border-color .15s,box-shadow .15s}
+  .card:hover{border-color:var(--color-accent-blue);box-shadow:var(--shadow-md)}
+  .card .t{color:var(--color-label-normal);margin:0}
+  .card .d{color:var(--color-label-neutral);margin:var(--space-1) 0 0}
+  .card .arrow{color:var(--color-label-assistive);flex:0 0 auto}
+  .foot{margin-top:var(--space-9);color:var(--color-label-assistive)}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <img class="logo" src="./packages/bi/deepflow-logo-full.svg" alt="Deepflow">
+      <h1 class="t-title-3-bold" style="margin:0">프로토타입 · 디자인 시스템</h1>
+      <p class="t-body-2-normal-regular">Deepflow 리뉴얼(phase 1) 프로토타입과 공통 디자인 시스템을 웹에서 바로 열람할 수 있습니다.</p>
+    </div>
+    <div class="cards">
+      <a class="card" href="./product/demand/demand-forecast/demand-forecast-list_260618.html">
+        <div>
+          <h2 class="t t-heading-2-medium">수요예측 — 리스트</h2>
+          <p class="d t-label-2-regular">GNB · 카테고리 패널 · SKU 데이터 테이블 · 기준 설정 모달 프로토타입</p>
+        </div>
+        <svg class="arrow" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+      <a class="card" href="./packages/components/index.html">
+        <div>
+          <h2 class="t t-heading-2-medium">디자인 시스템 — 컴포넌트</h2>
+          <p class="d t-label-2-regular">Global · DDS / Feature · Deepflow 2계층 컴포넌트 쇼케이스</p>
+        </div>
+        <svg class="arrow" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </div>
+    <p class="foot t-caption-1-regular">정본 소스는 비공개 저장소(deepflow-making)에서 관리됩니다. 이 사이트는 열람용 미러입니다.</p>
+  </div>
+</body>
+</html>
